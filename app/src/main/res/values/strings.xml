@@ -176,4 +176,22 @@
     <string name="calendar_summary_cd_memories">%1$d memory entries. Tap to view dates.</string>
     <string name="calendar_summary_cd_tasks">%1$d task entries. Tap to view dates.</string>
     <string name="calendar_summary_cd_all">%1$d total entries. Tap to view dates.</string>
+    <string name="app_icon_confirm_title">Switch app icon to %1$s?</string>
+    <string name="app_icon_confirm_body">To avoid closing Chronicle while you are using it, the new icon will apply automatically the next time you leave the app. Your launcher may take a moment to refresh.</string>
+    <string name="app_icon_confirm_action">Queue change</string>
+    <string name="app_icon_pending_badge">Pending</string>
+    <string name="app_icon_queued">Icon will switch to %1$s when you leave Chronicle</string>
+    <string name="app_icon_change_cancelled">Pending icon change cancelled</string>
+    <string name="pref_show_tag_emojis_title">Show emojis on tags</string>
+    <string name="pref_show_tag_emojis_subtitle">Display a leading emoji inside each tag chip</string>
+    <string name="composer_tags_label">Tag</string>
+    <string name="composer_notification_retry_hint">Notifications are off. Allow them to receive scheduled reminders.</string>
+    <string name="composer_notification_allow_action">Allow notifications</string>
+    <string name="composer_notification_restricted_hint">Notifications are restricted in Android settings. To turn them on: open Settings → Notifications → turn on Allow notifications.</string>
+    <string name="composer_notification_open_settings">Open settings</string>
+    <string name="composer_notification_settings_failed">Could not open Settings. Enable notifications manually in App info → Notifications.</string>
+    <string name="composer_picker_error">Could not open date or time picker on this device.</string>
+    <string name="composer_photo_picker_error">Could not open photo picker on this device.</string>
+    <string name="backup_file_picker_error">Could not open file picker on this device.</string>
+    <string name="diagnostics_crash_copy_failed">Could not copy crash report.</string>
 </resources>

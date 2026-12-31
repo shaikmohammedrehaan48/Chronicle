@@ -98,8 +98,10 @@ fun ThemesScreen(
     canUseBiometrics: Boolean = false,
     isBackupBusy: Boolean = false,
     onSelectTemplate: (ThemeTemplate) -> Unit,
-    onSelectAppIcon: (AppIconOption) -> Unit = {},
+    onQueueAppIcon: (AppIconOption) -> Unit = {},
+    onCancelPendingAppIcon: () -> Unit = {},
     onToggleFollowSystemTheme: (Boolean) -> Unit = {},
+    onToggleShowTagEmojis: (Boolean) -> Unit = {},
     onToggleMondayStart: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onToggleHidePreview: (Boolean) -> Unit = {},
@@ -116,11 +118,20 @@ fun ThemesScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var hasCrashLog by remember { mutableStateOf(LocalCrashLog.hasCrashReport(context)) }
+    var hasCrashLog by remember {
+        mutableStateOf(runCatching { LocalCrashLog.hasCrashReport(context) }.getOrDefault(false))
+    }
     var showExportZipDialog by remember { mutableStateOf(false) }
     var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
     var pendingEncryptedImportUri by remember { mutableStateOf<Uri?>(null) }
+    var iconToConfirm by remember { mutableStateOf<AppIconOption?>(null) }
     val selectedIconOption = remember(preferences.appIconId) { AppIconOption.fromId(preferences.appIconId) }
+    val pendingIconOption = remember(preferences.pendingAppIconId) {
+        preferences.pendingAppIconId?.let { AppIconOption.fromId(it) }
+    }
+    val filePickerErrorMsg = stringResource(R.string.backup_file_picker_error)
+    val crashCopyFailedMsg = stringResource(R.string.diagnostics_crash_copy_failed)
+    val pendingBadgeLabel = stringResource(R.string.app_icon_pending_badge)
 
     val exportJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -205,13 +216,39 @@ fun ThemesScreen(
                 showExportZipDialog = false
                 pendingExportPassphrase = null
                 val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
-                exportZipLauncher.launch("chronicle-full-backup-$today.zip")
+                runCatching { exportZipLauncher.launch("chronicle-full-backup-$today.zip") }
+                    .onFailure { Toast.makeText(context, filePickerErrorMsg, Toast.LENGTH_SHORT).show() }
             },
             onExportEncrypted = { passphrase ->
                 showExportZipDialog = false
                 pendingExportPassphrase = passphrase
                 val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
-                exportZipLauncher.launch("chronicle-encrypted-backup-$today.zip")
+                runCatching { exportZipLauncher.launch("chronicle-encrypted-backup-$today.zip") }
+                    .onFailure { Toast.makeText(context, filePickerErrorMsg, Toast.LENGTH_SHORT).show() }
+            }
+        )
+    }
+
+    val confirmIcon = iconToConfirm
+    if (confirmIcon != null) {
+        AlertDialog(
+            onDismissRequest = { iconToConfirm = null },
+            title = { Text(stringResource(R.string.app_icon_confirm_title, confirmIcon.displayName)) },
+            text = { Text(stringResource(R.string.app_icon_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        iconToConfirm = null
+                        onQueueAppIcon(confirmIcon)
+                    }
+                ) {
+                    Text(stringResource(R.string.app_icon_confirm_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { iconToConfirm = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             }
         )
     }
@@ -292,10 +329,21 @@ fun ThemesScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(items = AppIconOption.entries, key = { it.id }) { option ->
+                        val isActive = option == selectedIconOption
+                        val isPending = option == pendingIconOption && !isActive
                         AppIconTile(
                             option = option,
-                            isSelected = option == selectedIconOption,
-                            onClick = { onSelectAppIcon(option) }
+                            isSelected = isActive,
+                            isPending = isPending,
+                            pendingLabel = pendingBadgeLabel,
+                            onClick = {
+                                when {
+                                    isActive && pendingIconOption != null -> onCancelPendingAppIcon()
+                                    isActive -> Unit
+                                    isPending -> onCancelPendingAppIcon()
+                                    else -> iconToConfirm = option
+                                }
+                            }
                         )
                     }
                 }
@@ -339,6 +387,43 @@ fun ThemesScreen(
                     checked = preferences.followSystemTheme,
                     onCheckedChange = null,
                     modifier = Modifier.testTag("follow_system_theme_switch")
+                )
+            }
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 18.dp)
+            )
+        }
+
+        item(key = "pref_show_tag_emojis") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = preferences.showTagEmojis,
+                        role = Role.Switch,
+                        onValueChange = onToggleShowTagEmojis
+                    )
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.pref_show_tag_emojis_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.pref_show_tag_emojis_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = preferences.showTagEmojis,
+                    onCheckedChange = null,
+                    modifier = Modifier.testTag("show_tag_emojis_switch")
                 )
             }
             HorizontalDivider(
@@ -569,7 +654,9 @@ fun ThemesScreen(
                 testTag = "import_zip_button",
                 enabled = !isBackupBusy,
                 onClick = {
-                    importZipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                    runCatching {
+                        importZipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                    }.onFailure { Toast.makeText(context, filePickerErrorMsg, Toast.LENGTH_SHORT).show() }
                 }
             )
             HorizontalDivider(
@@ -588,7 +675,8 @@ fun ThemesScreen(
                 enabled = !isBackupBusy,
                 onClick = {
                     val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
-                    exportJsonLauncher.launch("chronicle-backup-$today.json")
+                    runCatching { exportJsonLauncher.launch("chronicle-backup-$today.json") }
+                        .onFailure { Toast.makeText(context, filePickerErrorMsg, Toast.LENGTH_SHORT).show() }
                 }
             )
             HorizontalDivider(
@@ -606,7 +694,8 @@ fun ThemesScreen(
                 testTag = "import_json_button",
                 enabled = !isBackupBusy,
                 onClick = {
-                    importJsonLauncher.launch(arrayOf("application/json", "*/*"))
+                    runCatching { importJsonLauncher.launch(arrayOf("application/json", "*/*")) }
+                        .onFailure { Toast.makeText(context, filePickerErrorMsg, Toast.LENGTH_SHORT).show() }
                 }
             )
             HorizontalDivider(
@@ -625,7 +714,8 @@ fun ThemesScreen(
                 enabled = !isBackupBusy,
                 onClick = {
                     val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
-                    exportCsvLauncher.launch("chronicle-entries-$today.csv")
+                    runCatching { exportCsvLauncher.launch("chronicle-entries-$today.csv") }
+                        .onFailure { Toast.makeText(context, filePickerErrorMsg, Toast.LENGTH_SHORT).show() }
                 }
             )
             HorizontalDivider(
@@ -644,20 +734,24 @@ fun ThemesScreen(
                     subtitle = stringResource(R.string.diagnostics_crash_subtitle),
                     testTag = "copy_crash_report_button",
                     onClick = {
-                        val report = LocalCrashLog.readCrashReport(context)
-                        if (report != null) {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            val clip = ClipData.newPlainText("Chronicle crash report", report).apply {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    description.extras = PersistableBundle().apply {
-                                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                        runCatching {
+                            val report = LocalCrashLog.readCrashReport(context)
+                            if (report != null) {
+                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                val clip = ClipData.newPlainText("Chronicle crash report", report).apply {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        description.extras = PersistableBundle().apply {
+                                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                                        }
                                     }
                                 }
+                                cb?.setPrimaryClip(clip)
+                                Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
+                            } else {
+                                hasCrashLog = false
                             }
-                            cb?.setPrimaryClip(clip)
-                            Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
-                        } else {
-                            hasCrashLog = false
+                        }.onFailure {
+                            Toast.makeText(context, crashCopyFailedMsg, Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
@@ -836,6 +930,8 @@ private fun MoodThemeRow(
 private fun AppIconTile(
     option: AppIconOption,
     isSelected: Boolean,
+    isPending: Boolean = false,
+    pendingLabel: String = "Pending",
     onClick: () -> Unit
 ) {
     val selectedIconCd = stringResource(R.string.cd_selected_icon)
@@ -845,13 +941,19 @@ private fun AppIconTile(
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .background(
-                if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f)
+                when {
+                    isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    isPending -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                    else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f)
+                }
             )
             .border(
-                width = if (isSelected) 1.5.dp else 0.7.dp,
-                color = if (isSelected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant,
+                width = if (isSelected || isPending) 1.5.dp else 0.7.dp,
+                color = when {
+                    isSelected -> MaterialTheme.colorScheme.primary
+                    isPending -> MaterialTheme.colorScheme.secondary
+                    else -> MaterialTheme.colorScheme.outlineVariant
+                },
                 shape = RoundedCornerShape(16.dp)
             )
             .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -881,11 +983,15 @@ private fun AppIconTile(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = option.displayName,
+            text = if (isPending) pendingLabel else option.displayName,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (isSelected || isPending) FontWeight.Bold else FontWeight.Medium
             ),
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = when {
+                isSelected -> MaterialTheme.colorScheme.primary
+                isPending -> MaterialTheme.colorScheme.secondary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
             maxLines = 1
         )
     }

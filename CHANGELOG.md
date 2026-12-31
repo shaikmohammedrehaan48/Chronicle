@@ -3,6 +3,22 @@
 All notable changes to Chronicle are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-31
+
+### Added
+- **Calendar-Grid C logo:** redesigned all 5 switchable launcher icons (`Ember`, `Obsidian`, `Violet`, `Botanical`, `Mono`), Android 13+ monochrome vector, legacy PNGs, `ChronicleLogoMark`, and `docs/assets/app-icon.svg` to cradle a crisp 2×2 calendar day grid (with 1 highlighted accent "today" circle) inside the bold **"C"**.
+- **Merged emoji + tag chips with Settings toggle:** combined the separate Mood emoji and Tag rows in the Composer (and Search filters) into a single minimal Tag row displaying a leading emoji in front of each tag (`TagEmojiMapper`). Added **Themes → Show emojis on tags** so users can switch between emoji tags and minimal color dots.
+- **Notification permission recovery flow:** added `NotificationHelper` to accurately detect first denial vs. OS popup limit (`POST_NOTIFICATIONS` + `areNotificationsEnabled()`), showing either **Allow notifications** (re-triggers OS popup) or a clear step-by-step **Open settings** guide, auto-refreshing on resume.
+- **Defensive error handling** across `ChronicleApp`, `MainActivity`, `ChronicleViewModel`, `ThemesScreen`, `CalendarScreen`, `EntryComposerSheet`, `ComposerHeaderAndFields`, `ComposerMetadataAndDialogs`, and `ReminderScheduler` so picker failures, SAF errors, OEM alarm restrictions, or keystore errors show friendly notices instead of closing the app.
+
+### Fixed
+- **App icon switch no longer closes Chronicle mid-session:** picking a new icon now opens a clear confirmation dialog and queues the `<activity-alias>` swap to apply safely in `MainActivity.onStop()` (when leaving the app, skipping configuration changes). Added a `Pending` badge on queued icons (tap again to cancel).
+- **Month/year picker year jump:** `MonthYearPickerDialog` now initializes `rememberLazyGridState` directly on the selected/current year row on frame 1 instead of starting in 1950 and jumping afterward.
+- **Reminder toggle crash hardening:** wrapped permission/dialog launches, `DatePickerDialog`, `TimePickerDialog`, and `ReminderScheduler` calls in safe `runCatching` guards.
+
+### Note
+- Themes navigation tab icon/name intentionally unchanged pending design choice between upcoming Analytics/Insights and consolidated Studio/More layouts.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

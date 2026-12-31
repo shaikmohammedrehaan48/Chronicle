@@ -5,6 +5,7 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,13 +73,19 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.CategoryEntity
 import com.example.data.media.AttachmentStore
-import com.example.data.model.DefaultMoodOptions
 import com.example.data.model.RecurrenceRule
 import com.example.ui.EntryComposerState
 import com.example.ui.theme.ChronicleTheme
 import com.example.util.DateUtils
+import com.example.util.TagEmojiMapper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+internal enum class NotificationHintState {
+    NONE,
+    CAN_RETRY,
+    RESTRICTED
+}
 
 private data class TagColorChoice(val hex: Long, val name: String)
 
@@ -223,109 +230,102 @@ internal fun ComposerMetadataSection(
     context: Context,
     state: EntryComposerState,
     categories: List<CategoryEntity>,
-    notificationDeniedHint: Boolean,
-    onSelectMood: (String?) -> Unit,
+    showTagEmojis: Boolean = true,
+    notificationHintState: NotificationHintState = NotificationHintState.NONE,
     onSelectCategory: (Long?) -> Unit,
     onOpenNewCategory: () -> Unit,
     onToggleReminder: (Boolean) -> Unit,
+    onRetryNotificationPermission: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
     onPickReminderDate: (Long) -> Unit,
     onPickReminderTime: (Int, Int) -> Unit,
     onSelectRecurrence: (RecurrenceRule) -> Unit
 ) {
     val style = ChronicleTheme.style
+    val pickerErrorMsg = stringResource(R.string.composer_picker_error)
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
     ) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(DefaultMoodOptions, key = { it.emoji }) { mood ->
-                val isSelected = state.moodEmoji == mood.emoji
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                        .semantics {
-                            contentDescription = mood.label
-                            role = Role.RadioButton
-                            selected = isSelected
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.composer_tags_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { cat ->
+                    val isSelected = state.categoryId == cat.id
+                    val dotColor = if (ChronicleTheme.template.id == "OFFICE") {
+                        MaterialTheme.colorScheme.onSurface
+                    } else Color(cat.colorHex)
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(style.chipCorner))
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.background
+                                else MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                            .then(
+                                if (isSelected) Modifier.border(1.5.dp, dotColor, RoundedCornerShape(style.chipCorner))
+                                else Modifier
+                            )
+                            .toggleable(
+                                value = isSelected,
+                                role = Role.Checkbox,
+                                onValueChange = { onSelectCategory(if (isSelected) null else cat.id) }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("tag_chip_${cat.name.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (showTagEmojis) {
+                            Text(
+                                text = TagEmojiMapper.emojiFor(cat.name),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
                         }
-                        .clickable { onSelectMood(if (isSelected) null else mood.emoji) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = mood.emoji, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = cat.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
-            }
-        }
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categories.forEach { cat ->
-                val isSelected = state.categoryId == cat.id
-                val dotColor = if (ChronicleTheme.template.id == "OFFICE") {
-                    MaterialTheme.colorScheme.onSurface
-                } else Color(cat.colorHex)
                 Row(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(style.chipCorner))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.background
-                            else MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                        .then(
-                            if (isSelected) Modifier.border(1.5.dp, dotColor, RoundedCornerShape(style.chipCorner))
-                            else Modifier
-                        )
-                        .toggleable(
-                            value = isSelected,
-                            role = Role.Checkbox,
-                            onValueChange = { onSelectCategory(if (isSelected) null else cat.id) }
-                        )
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .clickable(role = Role.Button, onClick = onOpenNewCategory)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = cat.name,
+                        text = stringResource(R.string.composer_new_tag),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-            }
-            Row(
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(style.chipCorner))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .clickable(role = Role.Button, onClick = onOpenNewCategory)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(R.string.composer_new_tag),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
         }
 
@@ -363,12 +363,44 @@ internal fun ComposerMetadataSection(
                 )
             }
 
-            if (notificationDeniedHint) {
-                Text(
-                    text = stringResource(R.string.composer_notification_denied),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
+            when (notificationHintState) {
+                NotificationHintState.CAN_RETRY -> {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.testTag("notification_retry_hint")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.composer_notification_retry_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = onRetryNotificationPermission,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.composer_notification_allow_action))
+                        }
+                    }
+                }
+                NotificationHintState.RESTRICTED -> {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.testTag("notification_restricted_hint")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.composer_notification_restricted_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        TextButton(
+                            onClick = onOpenNotificationSettings,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.composer_notification_open_settings))
+                        }
+                    }
+                }
+                NotificationHintState.NONE -> Unit
             }
 
             if (state.hasReminder) {
@@ -380,14 +412,18 @@ internal fun ComposerMetadataSection(
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .clickable(role = Role.Button) {
-                                val ymd = DateUtils.epochDayToYmd(state.reminderEpochDay)
-                                DatePickerDialog(
-                                    context,
-                                    { _, y, m, d -> onPickReminderDate(DateUtils.ymdToEpochDay(y, m + 1, d)) },
-                                    ymd.year,
-                                    ymd.month1Based - 1,
-                                    ymd.day
-                                ).show()
+                                runCatching {
+                                    val ymd = DateUtils.epochDayToYmd(state.reminderEpochDay)
+                                    DatePickerDialog(
+                                        context,
+                                        { _, y, m, d -> onPickReminderDate(DateUtils.ymdToEpochDay(y, m + 1, d)) },
+                                        ymd.year,
+                                        ymd.month1Based - 1,
+                                        ymd.day
+                                    ).show()
+                                }.onFailure {
+                                    Toast.makeText(context, pickerErrorMsg, Toast.LENGTH_SHORT).show()
+                                }
                             }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -408,13 +444,17 @@ internal fun ComposerMetadataSection(
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .clickable(role = Role.Button) {
-                                TimePickerDialog(
-                                    context,
-                                    { _, hour, minute -> onPickReminderTime(hour, minute) },
-                                    state.reminderHour,
-                                    state.reminderMinute,
-                                    DateFormat.is24HourFormat(context)
-                                ).show()
+                                runCatching {
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute -> onPickReminderTime(hour, minute) },
+                                        state.reminderHour,
+                                        state.reminderMinute,
+                                        DateFormat.is24HourFormat(context)
+                                    ).show()
+                                }.onFailure {
+                                    Toast.makeText(context, pickerErrorMsg, Toast.LENGTH_SHORT).show()
+                                }
                             }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

@@ -322,7 +322,8 @@ class ChronicleViewModel(
         }
         if (entryId > 0) {
             viewModelScope.launch {
-                repository.getEntryById(entryId)?.let { openEditEntry(it) }
+                runCatching { repository.getEntryById(entryId)?.let { openEditEntry(it) } }
+                    .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't open that reminder entry.")) }
             }
         }
     }
@@ -566,22 +567,30 @@ class ChronicleViewModel(
     }
 
     fun toggleChecklistItem(itemId: Long, isDone: Boolean) {
-        viewModelScope.launch { repository.toggleChecklistItem(itemId, isDone) }
+        viewModelScope.launch {
+            runCatching { repository.toggleChecklistItem(itemId, isDone) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update checklist item.")) }
+        }
     }
 
     fun toggleTaskCompleted(entryId: Long, isCompleted: Boolean) {
-        viewModelScope.launch { repository.toggleEntryCompleted(entryId, isCompleted) }
+        viewModelScope.launch {
+            runCatching { repository.toggleEntryCompleted(entryId, isCompleted) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update task status.")) }
+        }
     }
 
     fun createCustomCategory(name: String, colorHex: Long) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            val id = repository.addCategory(trimmed, colorHex)
-            if (id > 0L) {
-                _composerState.update { it?.copy(categoryId = id) }
-                _snackbarMessage.emit(SnackbarNotice("Tag \"$trimmed\" ready"))
-            }
+            runCatching {
+                val id = repository.addCategory(trimmed, colorHex)
+                if (id > 0L) {
+                    _composerState.update { it?.copy(categoryId = id) }
+                    _snackbarMessage.emit(SnackbarNotice("Tag \"$trimmed\" ready"))
+                }
+            }.onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't create tag.")) }
         }
     }
 
@@ -733,7 +742,7 @@ class ChronicleViewModel(
         isVerifyingPin = true
         viewModelScope.launch {
             try {
-                val ok = sec.verifyPin(pin)
+                val ok = runCatching { sec.verifyPin(pin) }.getOrDefault(false)
                 if (ok) _isUnlocked.value = true
                 onResult(ok)
             } finally {
@@ -748,7 +757,7 @@ class ChronicleViewModel(
         isVerifyingPin = true
         viewModelScope.launch {
             try {
-                onResult(sec.verifyPin(pin))
+                onResult(runCatching { sec.verifyPin(pin) }.getOrDefault(false))
             } finally {
                 isVerifyingPin = false
             }
@@ -758,18 +767,24 @@ class ChronicleViewModel(
     fun setAppPin(pin: String) {
         val sec = securityPreferences ?: return
         viewModelScope.launch {
-            sec.setPin(pin)
-            _isUnlocked.value = true
-            _snackbarMessage.emit(SnackbarNotice("PIN lock enabled"))
+            runCatching { sec.setPin(pin) }
+                .onSuccess {
+                    _isUnlocked.value = true
+                    _snackbarMessage.emit(SnackbarNotice("PIN lock enabled"))
+                }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't save PIN lock.")) }
         }
     }
 
     fun disableAppPin() {
         val sec = securityPreferences ?: return
         viewModelScope.launch {
-            sec.disablePin()
-            _isUnlocked.value = true
-            _snackbarMessage.emit(SnackbarNotice("PIN lock turned off"))
+            runCatching { sec.disablePin() }
+                .onSuccess {
+                    _isUnlocked.value = true
+                    _snackbarMessage.emit(SnackbarNotice("PIN lock turned off"))
+                }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't turn off PIN lock.")) }
         }
     }
 
@@ -783,17 +798,44 @@ class ChronicleViewModel(
     fun setBiometricEnabled(enabled: Boolean) {
         val sec = securityPreferences ?: return
         viewModelScope.launch {
-            sec.setBiometricEnabled(enabled)
+            runCatching { sec.setBiometricEnabled(enabled) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update biometric setting.")) }
+        }
+    }
+
+    fun queueAppIcon(iconId: String, displayName: String) {
+        viewModelScope.launch {
+            runCatching { themePreferences.setPendingAppIconId(iconId) }
+                .onSuccess {
+                    _snackbarMessage.emit(SnackbarNotice("Icon will switch to $displayName when you leave Chronicle"))
+                }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Could not queue app icon change.")) }
+        }
+    }
+
+    fun cancelPendingAppIcon() {
+        viewModelScope.launch {
+            runCatching { themePreferences.setPendingAppIconId(null) }
+                .onSuccess { _snackbarMessage.emit(SnackbarNotice("Pending icon change cancelled")) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Could not cancel pending icon change.")) }
+        }
+    }
+
+    fun commitPendingAppIcon(iconId: String) {
+        viewModelScope.launch {
+            runCatching { themePreferences.commitAppIconId(iconId) }
         }
     }
 
     fun setAppIcon(iconId: String, displayName: String, applied: Boolean) {
         viewModelScope.launch {
-            if (applied) {
-                themePreferences.setAppIconId(iconId)
-                _snackbarMessage.emit(SnackbarNotice("App icon set to $displayName"))
-            } else {
-                _snackbarMessage.emit(SnackbarNotice("Could not change app icon on this device."))
+            runCatching {
+                if (applied) {
+                    themePreferences.setAppIconId(iconId)
+                    _snackbarMessage.emit(SnackbarNotice("App icon set to $displayName"))
+                } else {
+                    _snackbarMessage.emit(SnackbarNotice("Could not change app icon on this device."))
+                }
             }
         }
     }
@@ -803,23 +845,45 @@ class ChronicleViewModel(
     }
 
     fun selectTemplate(template: ThemeTemplate) {
-        viewModelScope.launch { themePreferences.setThemeId(template.id) }
+        viewModelScope.launch {
+            runCatching { themePreferences.setThemeId(template.id) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't save theme.")) }
+        }
     }
 
     fun setFollowSystemTheme(follow: Boolean) {
-        viewModelScope.launch { themePreferences.setFollowSystemTheme(follow) }
+        viewModelScope.launch {
+            runCatching { themePreferences.setFollowSystemTheme(follow) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update theme preference.")) }
+        }
     }
 
     fun setWeekStartsOnMonday(monday: Boolean) {
-        viewModelScope.launch { themePreferences.setWeekStartsOnMonday(monday) }
+        viewModelScope.launch {
+            runCatching { themePreferences.setWeekStartsOnMonday(monday) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update week setting.")) }
+        }
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
-        viewModelScope.launch { themePreferences.setHapticsEnabled(enabled) }
+        viewModelScope.launch {
+            runCatching { themePreferences.setHapticsEnabled(enabled) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update haptics setting.")) }
+        }
     }
 
     fun setHideScreenPreview(hide: Boolean) {
-        viewModelScope.launch { themePreferences.setHideScreenPreview(hide) }
+        viewModelScope.launch {
+            runCatching { themePreferences.setHideScreenPreview(hide) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update privacy setting.")) }
+        }
+    }
+
+    fun setShowTagEmojis(show: Boolean) {
+        viewModelScope.launch {
+            runCatching { themePreferences.setShowTagEmojis(show) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't update tag emoji setting.")) }
+        }
     }
 
     class Factory(

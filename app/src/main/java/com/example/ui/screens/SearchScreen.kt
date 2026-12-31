@@ -73,12 +73,12 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.CategoryEntity
 import com.example.data.model.DateRangeFilter
-import com.example.data.model.DefaultMoodOptions
 import com.example.data.model.EntryType
 import com.example.data.model.JournalEntryWithDetails
 import com.example.data.model.SearchFilterState
 import com.example.ui.components.ChronicleEntryRow
 import com.example.ui.theme.ChronicleTheme
+import com.example.util.TagEmojiMapper
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -86,6 +86,7 @@ fun SearchScreen(
     filter: SearchFilterState,
     categories: List<CategoryEntity>,
     results: List<JournalEntryWithDetails>,
+    showTagEmojis: Boolean = true,
     isLoaded: Boolean = true,
     loadError: String? = null,
     onRetry: () -> Unit = {},
@@ -330,48 +331,24 @@ fun SearchScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(dotColor)
-                                )
+                                if (showTagEmojis) {
+                                    Text(
+                                        text = TagEmojiMapper.emojiFor(cat.name),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
+                                    )
+                                }
                                 Text(
                                     text = cat.name,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        DefaultMoodOptions.forEach { mood ->
-                            val isSelected = filter.moodEmoji == mood.emoji
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                        else MaterialTheme.colorScheme.surfaceContainerLow
-                                    )
-                                    .semantics {
-                                        contentDescription = mood.label
-                                        role = Role.RadioButton
-                                        selected = isSelected
-                                    }
-                                    .clickable { onToggleMood(mood.emoji) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = mood.emoji,
-                                    style = MaterialTheme.typography.titleMedium
                                 )
                             }
                         }

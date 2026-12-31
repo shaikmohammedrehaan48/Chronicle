@@ -1,8 +1,8 @@
 package com.example.ui.components
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.R
 import com.example.data.local.CategoryEntity
 import com.example.data.media.AttachmentStore
@@ -75,7 +76,10 @@ import com.example.ui.components.composer.ComposerMoneyRow
 import com.example.ui.components.composer.ComposerNewTagDialog
 import com.example.ui.components.composer.ComposerTopBar
 import com.example.ui.components.composer.ComposerTypeSelector
+import com.example.ui.components.composer.NotificationHintState
 import com.example.util.DateUtils
+import com.example.util.NotificationHelper
+import com.example.util.TagEmojiMapper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,6 +117,7 @@ private fun enableSmartReminder(state: EntryComposerState): EntryComposerState {
 fun EntryComposerSheet(
     state: EntryComposerState,
     categories: List<CategoryEntity>,
+    showTagEmojis: Boolean = true,
     isSaving: Boolean = false,
     onRegisterTempAttachment: (String) -> Unit = {},
     onReleaseTempAttachment: (String) -> Unit = {},
@@ -136,9 +141,18 @@ fun EntryComposerSheet(
     var showMetadataPanel by remember {
         mutableStateOf(state.hasReminder || state.categoryId != null || state.moodEmoji != null)
     }
-    var notificationDeniedHint by remember { mutableStateOf(false) }
+    var notificationHintState by remember { mutableStateOf(NotificationHintState.NONE) }
     val photoCopyErrorMsg = stringResource(R.string.composer_photo_copy_error)
+    val photoPickerErrorMsg = stringResource(R.string.composer_photo_picker_error)
+    val settingsOpenFailedMsg = stringResource(R.string.composer_notification_settings_failed)
     val initialSnapshot = remember(state.editingId, state.createdAtMillis) { state }
+
+    LifecycleResumeEffect(Unit) {
+        if (NotificationHelper.hasNotificationPermission(context)) {
+            notificationHintState = NotificationHintState.NONE
+        }
+        onPauseOrDispose { }
+    }
 
     val hasUnsavedChanges = state.title != initialSnapshot.title ||
         state.body != initialSnapshot.body ||
@@ -178,11 +192,36 @@ fun EntryComposerSheet(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            notificationDeniedHint = false
+        if (granted && NotificationHelper.hasNotificationPermission(context)) {
+            notificationHintState = NotificationHintState.NONE
             onUpdate { enableSmartReminder(it) }
         } else {
-            notificationDeniedHint = true
+            val canRetry = NotificationHelper.canShowRuntimePermissionDialog(context)
+            notificationHintState = if (canRetry) {
+                NotificationHintState.CAN_RETRY
+            } else {
+                NotificationHintState.RESTRICTED
+            }
+            onUpdate { it.copy(hasReminder = false) }
+        }
+    }
+
+    fun requestNotificationAccessOrEnable() {
+        runCatching {
+            if (NotificationHelper.hasNotificationPermission(context)) {
+                notificationHintState = NotificationHintState.NONE
+                onUpdate { enableSmartReminder(it) }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                NotificationHelper.canShowRuntimePermissionDialog(context)
+            ) {
+                NotificationHelper.markAskedRuntimePermission(context)
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                notificationHintState = NotificationHintState.RESTRICTED
+                onUpdate { it.copy(hasReminder = false) }
+            }
+        }.onFailure {
+            notificationHintState = NotificationHintState.RESTRICTED
             onUpdate { it.copy(hasReminder = false) }
         }
     }
@@ -373,9 +412,13 @@ fun EntryComposerSheet(
                 ComposerAttachmentCard(
                     attachmentPath = state.attachmentPath,
                     onPickPhoto = {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        runCatching {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }.onFailure {
+                            Toast.makeText(context, photoPickerErrorMsg, Toast.LENGTH_SHORT).show()
+                        }
                     },
                     onRemovePhoto = {
                         val current = state.attachmentPath
@@ -400,8 +443,12 @@ fun EntryComposerSheet(
                 ) {
                     Text(
                         text = buildString {
-                            if (state.moodEmoji != null) append("${state.moodEmoji} ")
-                            if (activeCat != null) append(activeCat.name)
+                            if (activeCat != null) {
+                                if (showTagEmojis) append("${TagEmojiMapper.emojiFor(activeCat.name)} ")
+                                append(activeCat.name)
+                            } else if (showTagEmojis && state.moodEmoji != null) {
+                                append(state.moodEmoji)
+                            }
                             if (state.hasReminder) {
                                 if (isNotEmpty()) append(", ")
                                 append(DateUtils.formatTime(state.reminderHour, state.reminderMinute))
@@ -439,26 +486,31 @@ fun EntryComposerSheet(
                         context = context,
                         state = state,
                         categories = categories,
-                        notificationDeniedHint = notificationDeniedHint,
-                        onSelectMood = { emoji -> onUpdate { it.copy(moodEmoji = emoji) } },
-                        onSelectCategory = { id -> onUpdate { it.copy(categoryId = id) } },
+                        showTagEmojis = showTagEmojis,
+                        notificationHintState = notificationHintState,
+                        onSelectCategory = { id ->
+                            val pickedCat = id?.let { targetId -> categories.firstOrNull { it.id == targetId } }
+                            onUpdate {
+                                it.copy(
+                                    categoryId = id,
+                                    moodEmoji = if (pickedCat != null && showTagEmojis) {
+                                        TagEmojiMapper.emojiFor(pickedCat.name)
+                                    } else null
+                                )
+                            }
+                        },
                         onOpenNewCategory = { showNewCategoryDialog = true },
                         onToggleReminder = { enable ->
-                            if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                val granted = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (granted) {
-                                    notificationDeniedHint = false
-                                    onUpdate { enableSmartReminder(it) }
-                                } else {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            } else if (enable) {
-                                onUpdate { enableSmartReminder(it) }
+                            if (enable) {
+                                requestNotificationAccessOrEnable()
                             } else {
                                 onUpdate { it.copy(hasReminder = false, recurrence = RecurrenceRule.NONE) }
+                            }
+                        },
+                        onRetryNotificationPermission = ::requestNotificationAccessOrEnable,
+                        onOpenNotificationSettings = {
+                            if (!NotificationHelper.openAppNotificationSettings(context)) {
+                                Toast.makeText(context, settingsOpenFailedMsg, Toast.LENGTH_LONG).show()
                             }
                         },
                         onPickReminderDate = { picked -> onUpdate { it.copy(reminderEpochDay = picked) } },

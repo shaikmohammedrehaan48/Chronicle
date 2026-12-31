@@ -134,14 +134,17 @@ class MainActivity : FragmentActivity() {
     private var backgroundedAtMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
-        )
+        runCatching {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            )
+        }
         super.onCreate(savedInstanceState)
 
         val appContainer = (application as ChronicleApp).container
-        val bootPrefs = appContainer.themePreferences.readBootPreferences()
+        val bootPrefs = runCatching { appContainer.themePreferences.readBootPreferences() }
+            .getOrDefault(com.example.data.preferences.AppPreferences())
         val initialSystemDark =
             (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val initialTemplate = resolveDisplayTemplate(
@@ -149,10 +152,16 @@ class MainActivity : FragmentActivity() {
             followSystemTheme = bootPrefs.followSystemTheme,
             systemDark = initialSystemDark
         )
-        window.setBackgroundDrawable(ColorDrawable(initialTemplate.toSpec().colorScheme.background.toArgb()))
+        runCatching {
+            window.setBackgroundDrawable(ColorDrawable(initialTemplate.toSpec().colorScheme.background.toArgb()))
+        }
 
-        val launchDateDay = intent?.getLongExtra(ReminderScheduler.EXTRA_DATE_EPOCH_DAY, -1L) ?: -1L
-        val launchEntryId = intent?.getLongExtra(ReminderScheduler.EXTRA_ENTRY_ID, -1L) ?: -1L
+        val launchDateDay = runCatching {
+            intent?.getLongExtra(ReminderScheduler.EXTRA_DATE_EPOCH_DAY, -1L) ?: -1L
+        }.getOrDefault(-1L)
+        val launchEntryId = runCatching {
+            intent?.getLongExtra(ReminderScheduler.EXTRA_ENTRY_ID, -1L) ?: -1L
+        }.getOrDefault(-1L)
 
         setContent {
             val viewModel: ChronicleViewModel = viewModel(
@@ -179,14 +188,18 @@ class MainActivity : FragmentActivity() {
             val resolvedTemplate = resolveDisplayTemplate(activeTemplate, prefs.followSystemTheme, systemDark)
 
             LaunchedEffect(resolvedTemplate) {
-                window.setBackgroundDrawable(ColorDrawable(resolvedTemplate.toSpec().colorScheme.background.toArgb()))
+                runCatching {
+                    window.setBackgroundDrawable(ColorDrawable(resolvedTemplate.toSpec().colorScheme.background.toArgb()))
+                }
             }
 
             LaunchedEffect(prefs.hideScreenPreview) {
-                if (prefs.hideScreenPreview) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                runCatching {
+                    if (prefs.hideScreenPreview) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
                 }
             }
 
@@ -204,25 +217,49 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         backgroundedAtMs = System.currentTimeMillis()
+        // Apply queued launcher-icon changes only after the user leaves Chronicle so the app
+        // never shuts down abruptly mid-session while disabling the active activity-alias.
+        if (!isChangingConfigurations) {
+            runCatching {
+                val themePrefs = (application as ChronicleApp).container.themePreferences
+                val pendingId = themePrefs.readPendingAppIconId()
+                if (!pendingId.isNullOrBlank()) {
+                    val previousId = themePrefs.readBootPreferences().appIconId
+                    val target = AppIconOption.fromId(pendingId)
+                    themePrefs.commitPendingAppIconToBootCache(target.id)
+                    val applied = AppIconOption.apply(applicationContext, target)
+                    if (applied) {
+                        viewModelRef?.commitPendingAppIcon(target.id)
+                    } else {
+                        themePrefs.commitPendingAppIconToBootCache(previousId)
+                        viewModelRef?.cancelPendingAppIcon()
+                    }
+                }
+            }
+        }
     }
 
     override fun onStart() {
         super.onStart()
-        viewModelRef?.refreshTodayIfNeeded()
-        val last = backgroundedAtMs
-        backgroundedAtMs = 0L
-        if (last > 0L && (System.currentTimeMillis() - last) > RELOCK_BACKGROUND_TIMEOUT_MS) {
-            viewModelRef?.lockNowIfEnabled()
+        runCatching {
+            viewModelRef?.refreshTodayIfNeeded()
+            val last = backgroundedAtMs
+            backgroundedAtMs = 0L
+            if (last > 0L && (System.currentTimeMillis() - last) > RELOCK_BACKGROUND_TIMEOUT_MS) {
+                viewModelRef?.lockNowIfEnabled()
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val dateDay = intent.getLongExtra(ReminderScheduler.EXTRA_DATE_EPOCH_DAY, -1L)
-        val entryId = intent.getLongExtra(ReminderScheduler.EXTRA_ENTRY_ID, -1L)
-        if (dateDay > 0L || entryId > 0L) {
-            viewModelRef?.handleNotificationLaunch(dateDay, entryId)
+        runCatching {
+            val dateDay = intent.getLongExtra(ReminderScheduler.EXTRA_DATE_EPOCH_DAY, -1L)
+            val entryId = intent.getLongExtra(ReminderScheduler.EXTRA_ENTRY_ID, -1L)
+            if (dateDay > 0L || entryId > 0L) {
+                viewModelRef?.handleNotificationLaunch(dateDay, entryId)
+            }
         }
     }
 }
@@ -704,12 +741,14 @@ private fun SearchRoute(viewModel: ChronicleViewModel) {
     val searchFilter by viewModel.searchFilter.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
     val isLoaded by viewModel.isSearchLoaded.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()
 
     SearchScreen(
         filter = searchFilter,
         categories = categories,
+        showTagEmojis = prefs.showTagEmojis,
         results = searchResults,
         isLoaded = isLoaded,
         loadError = loadError,
@@ -736,7 +775,6 @@ private fun ThemesRoute(
     canUseBiometrics: Boolean,
     onOpenPinSettings: () -> Unit
 ) {
-    val context = LocalContext.current
     val activeTemplate by viewModel.activeTemplate.collectAsStateWithLifecycle()
     val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
     val isBackupBusy by viewModel.isBackupBusy.collectAsStateWithLifecycle()
@@ -749,11 +787,10 @@ private fun ThemesRoute(
         canUseBiometrics = canUseBiometrics,
         isBackupBusy = isBackupBusy,
         onSelectTemplate = viewModel::selectTemplate,
-        onSelectAppIcon = { option ->
-            val applied = AppIconOption.apply(context, option)
-            viewModel.setAppIcon(option.id, option.displayName, applied)
-        },
+        onQueueAppIcon = { option -> viewModel.queueAppIcon(option.id, option.displayName) },
+        onCancelPendingAppIcon = viewModel::cancelPendingAppIcon,
         onToggleFollowSystemTheme = viewModel::setFollowSystemTheme,
+        onToggleShowTagEmojis = viewModel::setShowTagEmojis,
         onToggleMondayStart = viewModel::setWeekStartsOnMonday,
         onToggleHaptics = viewModel::setHapticsEnabled,
         onToggleHidePreview = viewModel::setHideScreenPreview,
@@ -773,12 +810,14 @@ private fun ThemesRoute(
 private fun ComposerRoute(viewModel: ChronicleViewModel) {
     val currentComposer by viewModel.composerState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSavingComposer.collectAsStateWithLifecycle()
     val state = currentComposer ?: return
 
     EntryComposerSheet(
         state = state,
         categories = categories,
+        showTagEmojis = prefs.showTagEmojis,
         isSaving = isSaving,
         onRegisterTempAttachment = viewModel::registerTempAttachment,
         onReleaseTempAttachment = viewModel::releaseTempAttachment,
