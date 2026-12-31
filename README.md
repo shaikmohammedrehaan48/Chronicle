@@ -194,7 +194,7 @@ Chronicle/
 | **Persistence** | Room `2.7.0` (SQLite, schema v3 with migrations `1→2` and `2→3`), DataStore Preferences `1.1.7` |
 | **Async** | `kotlinx.coroutines` `1.10.2` |
 | **Scheduling** | Android `AlarmManager` + `BroadcastReceiver` (`POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`) |
-| **Build** | Android Gradle Plugin `9.1.1`, Gradle `9.3.1`, KSP `2.3.14`, Java 11 bytecode (JDK 17+ toolchain) |
+| **Build** | Android Gradle Plugin `9.1.1`, Gradle `9.3.1`, KSP `2.3.14`, Java 11 bytecode (JDK 21 toolchain for Robolectric 4.16.1 / API 36 tests) |
 | **Testing** | JUnit 4, Robolectric `4.16.1`, `kotlinx-coroutines-test`, AndroidX Test |
 
 ---
@@ -218,7 +218,7 @@ Chronicle/
 
 ### Option 2: Build locally from CLI *(no Android Studio needed)*
 
-Prerequisites: **JDK 17+** and **Android SDK Command-Line Tools** with `platforms;android-37.0`.
+Prerequisites: **JDK 21** and **Android SDK Command-Line Tools** with `platforms;android-37.0`.
 
 ```bash
 git clone https://github.com/shaikmohammedrehaan48/Chronicle.git

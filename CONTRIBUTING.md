@@ -4,7 +4,7 @@ Thanks for helping improve Chronicle! Here is how to contribute cleanly.
 
 ## Local Setup
 
-- **JDK 17+**
+- **JDK 21** (required for Robolectric 4.16.1 tests on API 36)
 - **Android SDK** with `platforms;android-37.0` and build-tools
 - Android Studio **or** CLI tools + `adb`
 
