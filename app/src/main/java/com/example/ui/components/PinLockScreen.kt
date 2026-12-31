@@ -148,7 +148,7 @@ fun PinLockScreen(
                     val filled = idx < digits.length
                     val dotScale by animateFloatAsState(
                         targetValue = if (filled) 1.15f else 1f,
-                        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumHigh),
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
                         label = "pin_dot_scale_$idx"
                     )
                     Box(
