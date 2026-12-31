@@ -282,18 +282,20 @@ fun TimelineScreen(
                             key = { "tl_${it.entry.id}" },
                             contentType = { it.entry.type }
                         ) { item ->
-                            NotionEntryRow(
-                                item = item,
-                                onClick = { onEditEntry(item) },
-                                onToggleChecklistItem = onToggleChecklistItem,
-                                onToggleTaskComplete = onToggleTaskComplete,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.padding(horizontal = 18.dp)
-                            )
+                            Column(modifier = Modifier.animateItem()) {
+                                NotionEntryRow(
+                                    item = item,
+                                    onClick = { onEditEntry(item) },
+                                    onToggleChecklistItem = onToggleChecklistItem,
+                                    onToggleTaskComplete = onToggleTaskComplete,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(horizontal = 18.dp)
+                                )
+                            }
                         }
                     }
                 }

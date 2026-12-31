@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Unit Tests & Debug APK
+    name: Unit Tests & Optimized Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -39,32 +39,48 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || true
 
-      - name: Generate ephemeral debug keystore
-        if: ${{ hashFiles('debug.keystore') == '' }}
+      - name: Generate ephemeral signing keystores for CI
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          if [ ! -f my-upload-key.jks ]; then
+            keytool -genkeypair -v \
+              -keystore my-upload-key.jks \
+              -storepass "${{ secrets.STORE_PASSWORD || 'chronicle-ci-pass' }}" \
+              -alias upload \
+              -keypass "${{ secrets.KEY_PASSWORD || 'chronicle-ci-pass' }}" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Chronicle Release,O=Chronicle,C=US"
+          fi
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Assemble debug APK
-        id: build_apk
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Assemble R8-optimized release APK (fast, smooth 120Hz runtime)
+        id: build_release
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'chronicle-ci-pass' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'chronicle-ci-pass' }}
+        run: ./gradlew assembleRelease --stacktrace
 
-      - name: Upload Chronicle Debug APK
-        if: steps.build_apk.outcome == 'success'
+      - name: Upload Chronicle Release APK
+        if: steps.build_release.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: Chronicle-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Chronicle-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           retention-days: 30
 
       - name: Run unit tests (JDK 21 / Robolectric API 36)
@@ -99,11 +115,11 @@ jobs:
       - name: Download built APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: Chronicle-debug-apk
+          name: Chronicle-release-apk
           path: dist/
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/app-debug.apk
+          files: dist/app-release.apk
           generate_release_notes: true

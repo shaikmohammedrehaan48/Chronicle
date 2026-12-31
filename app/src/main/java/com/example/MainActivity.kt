@@ -8,13 +8,19 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -87,6 +93,8 @@ import com.example.ui.screens.TimelineScreen
 import com.example.ui.theme.ChronicleTheme
 
 private const val RELOCK_BACKGROUND_TIMEOUT_MS = 30_000L
+private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
 
 private enum class PinFlowMode {
     NONE,
@@ -310,7 +318,17 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
                         }
                     },
                     floatingActionButton = {
-                        if (destination == AppDestination.CALENDAR || destination == AppDestination.TIMELINE) {
+                        AnimatedVisibility(
+                            visible = destination == AppDestination.CALENDAR || destination == AppDestination.TIMELINE,
+                            enter = fadeIn(tween(150, easing = EmphasizedDecelerate)) + scaleIn(
+                                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+                                initialScale = 0.82f
+                            ),
+                            exit = fadeOut(tween(110, easing = EmphasizedAccelerate)) + scaleOut(
+                                animationSpec = tween(110, easing = EmphasizedAccelerate),
+                                targetScale = 0.82f
+                            )
+                        ) {
                             FloatingActionButton(
                                 onClick = { viewModel.openNewEntry(EntryType.NOTE) },
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -361,10 +379,16 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
                                 }
                             )
                     ) {
-                        Crossfade(
+                        AnimatedContent(
                             targetState = destination,
-                            animationSpec = tween(durationMillis = 180),
-                            label = "destination_crossfade"
+                            transitionSpec = {
+                                (fadeIn(tween(180, easing = EmphasizedDecelerate)) +
+                                    scaleIn(
+                                        animationSpec = tween(180, easing = EmphasizedDecelerate),
+                                        initialScale = 0.97f
+                                    )) togetherWith fadeOut(tween(90, easing = EmphasizedAccelerate))
+                            },
+                            label = "destination_fade_through"
                         ) { targetDest ->
                             stateHolder.SaveableStateProvider(key = targetDest.name) {
                                 when (targetDest) {
@@ -394,8 +418,14 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
 
         AnimatedVisibility(
             visible = isComposerOpen,
-            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 14 },
-            exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 14 }
+            enter = fadeIn(tween(160, easing = EmphasizedDecelerate)) + slideInVertically(
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
+                initialOffsetY = { it / 10 }
+            ),
+            exit = fadeOut(tween(130, easing = EmphasizedAccelerate)) + slideOutVertically(
+                animationSpec = tween(160, easing = EmphasizedAccelerate),
+                targetOffsetY = { it / 10 }
+            )
         ) {
             ComposerRoute(viewModel)
         }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -202,6 +203,10 @@ fun CalendarScreen(
                 HorizontalPager(
                     state = pagerState,
                     beyondViewportPageCount = 1,
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = pagerState,
+                        snapPositionalThreshold = 0.25f
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(pagerHeight)
@@ -211,11 +216,20 @@ fun CalendarScreen(
                     val cells = remember(pageMonth, weekStartsOnMonday) {
                         DateUtils.buildMonthGrid(pageMonth.year, pageMonth.month1Based, weekStartsOnMonday)
                     }
+                    val pageGlyphs = remember(glyphSummaries, pageMonth) {
+                        val start = DateUtils.ymdToEpochDay(pageMonth.year, pageMonth.month1Based, 1)
+                        val end = DateUtils.ymdToEpochDay(
+                            pageMonth.year,
+                            pageMonth.month1Based,
+                            DateUtils.daysInMonth(pageMonth.year, pageMonth.month1Based)
+                        )
+                        glyphSummaries.filterKeys { it in start..end }
+                    }
                     MonthGridPage(
                         cells = cells,
                         selectedDay = selectedDay,
                         today = today,
-                        glyphSummaries = glyphSummaries,
+                        glyphSummaries = pageGlyphs,
                         onSelectDay = { day ->
                             if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelectDay(day)
@@ -311,18 +325,20 @@ fun CalendarScreen(
                             key = { _, item -> item.entry.id },
                             contentType = { _, item -> item.entry.type }
                         ) { _, item ->
-                            NotionEntryRow(
-                                item = item,
-                                onClick = { onEditEntry(item) },
-                                onToggleChecklistItem = onToggleChecklistItem,
-                                onToggleTaskComplete = onToggleTaskComplete,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                            Column(modifier = Modifier.animateItem()) {
+                                NotionEntryRow(
+                                    item = item,
+                                    onClick = { onEditEntry(item) },
+                                    onToggleChecklistItem = onToggleChecklistItem,
+                                    onToggleTaskComplete = onToggleTaskComplete,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -390,18 +406,20 @@ private fun DayAgendaPane(
                     key = { _, item -> item.entry.id },
                     contentType = { _, item -> item.entry.type }
                 ) { _, item ->
-                    NotionEntryRow(
-                        item = item,
-                        onClick = { onEditEntry(item) },
-                        onToggleChecklistItem = onToggleChecklistItem,
-                        onToggleTaskComplete = onToggleTaskComplete,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    Column(modifier = Modifier.animateItem()) {
+                        NotionEntryRow(
+                            item = item,
+                            onClick = { onEditEntry(item) },
+                            onToggleChecklistItem = onToggleChecklistItem,
+                            onToggleTaskComplete = onToggleTaskComplete,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
             }
         }

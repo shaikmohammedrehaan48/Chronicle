@@ -7,6 +7,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +47,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -69,6 +76,7 @@ import com.example.ui.components.composer.ComposerTopBar
 import com.example.ui.components.composer.ComposerTypeSelector
 import com.example.util.DateUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -159,7 +167,8 @@ fun EntryComposerSheet(
 
     LaunchedEffect(Unit) {
         if (state.editingId == 0L && state.title.isEmpty()) {
-            withFrameNanos { }
+            // Let the composer slide transition finish before opening the IME so frames don't drop.
+            delay(260)
             runCatching { titleFocusRequester.requestFocus() }
         }
     }
@@ -407,7 +416,15 @@ fun EntryComposerSheet(
                     )
                 }
 
-                if (showMetadataPanel) {
+                AnimatedVisibility(
+                    visible = showMetadataPanel,
+                    enter = fadeIn(tween(150)) + expandVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+                    ),
+                    exit = fadeOut(tween(110)) + shrinkVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+                    )
+                ) {
                     ComposerMetadataSection(
                         context = context,
                         state = state,

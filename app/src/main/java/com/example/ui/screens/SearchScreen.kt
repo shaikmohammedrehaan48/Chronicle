@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -242,7 +250,15 @@ fun SearchScreen(
                 }
             }
 
-            if (showMoreFilters) {
+            AnimatedVisibility(
+                visible = showMoreFilters,
+                enter = fadeIn(tween(150)) + expandVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+                ),
+                exit = fadeOut(tween(110)) + shrinkVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+                )
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -417,20 +433,22 @@ fun SearchScreen(
                         key = { "sr_${it.entry.id}" },
                         contentType = { it.entry.type }
                     ) { item ->
-                        NotionEntryRow(
-                            item = item,
-                            onClick = { onEditEntry(item) },
-                            onToggleChecklistItem = onToggleChecklistItem,
-                            onToggleTaskComplete = onToggleTaskComplete,
-                            showDateBadge = true,
-                            onDateClick = { onJumpToDate(item.entry.dateEpochDay) },
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        )
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(horizontal = 18.dp)
-                        )
+                        Column(modifier = Modifier.animateItem()) {
+                            NotionEntryRow(
+                                item = item,
+                                onClick = { onEditEntry(item) },
+                                onToggleChecklistItem = onToggleChecklistItem,
+                                onToggleTaskComplete = onToggleTaskComplete,
+                                showDateBadge = true,
+                                onDateClick = { onJumpToDate(item.entry.dateEpochDay) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            )
+                        }
                     }
                 }
             }
