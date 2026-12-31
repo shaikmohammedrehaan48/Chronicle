@@ -203,14 +203,14 @@ fun CalendarScreen(
                 showMonthYearPicker = false
                 onSetVisibleMonth(picked)
                 val targetPage = pageForMonth(picked)
-                scope.launch { pagerState.scrollToPage(targetPage) }
+                scope.launch { runCatching { pagerState.scrollToPage(targetPage) } }
             },
             onJumpToToday = {
                 showMonthYearPicker = false
                 onJumpToToday()
                 val currentToday = DateUtils.epochDayToYmd(DateUtils.todayEpochDay())
                 val targetPage = pageForMonth(MonthKey(currentToday.year, currentToday.month1Based))
-                scope.launch { pagerState.scrollToPage(targetPage) }
+                scope.launch { runCatching { pagerState.scrollToPage(targetPage) } }
             },
             onDismiss = { showMonthYearPicker = false }
         )
@@ -255,7 +255,7 @@ fun CalendarScreen(
                     onJumpToToday()
                     val currentToday = DateUtils.epochDayToYmd(DateUtils.todayEpochDay())
                     val targetPage = pageForMonth(MonthKey(currentToday.year, currentToday.month1Based))
-                    scope.launch { pagerState.scrollToPage(targetPage) }
+                    scope.launch { runCatching { pagerState.scrollToPage(targetPage) } }
                 }
             )
         }

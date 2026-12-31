@@ -2,6 +2,7 @@ package com.example.ui.components.composer
 
 import android.app.DatePickerDialog
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +74,7 @@ internal fun ComposerTopBar(
     onSave: () -> Unit
 ) {
     val style = ChronicleTheme.style
+    val pickerErrorMsg = stringResource(R.string.composer_picker_error)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -92,14 +94,18 @@ internal fun ComposerTopBar(
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable {
-                    val ymd = DateUtils.epochDayToYmd(state.dateEpochDay)
-                    DatePickerDialog(
-                        context,
-                        { _, y, m, d -> onPickDate(DateUtils.ymdToEpochDay(y, m + 1, d)) },
-                        ymd.year,
-                        ymd.month1Based - 1,
-                        ymd.day
-                    ).show()
+                    runCatching {
+                        val ymd = DateUtils.epochDayToYmd(state.dateEpochDay)
+                        DatePickerDialog(
+                            context,
+                            { _, y, m, d -> onPickDate(DateUtils.ymdToEpochDay(y, m + 1, d)) },
+                            ymd.year,
+                            ymd.month1Based - 1,
+                            ymd.day
+                        ).show()
+                    }.onFailure {
+                        Toast.makeText(context, pickerErrorMsg, Toast.LENGTH_SHORT).show()
+                    }
                 }
                 .padding(horizontal = 10.dp)
                 .testTag("composer_date_picker"),
@@ -210,6 +216,7 @@ internal fun ComposerMoneyRow(
     onAmountChange: (String) -> Unit
 ) {
     val style = ChronicleTheme.style
+    val pickerErrorMsg = stringResource(R.string.composer_picker_error)
     Row(
         modifier = Modifier
             .fillMaxWidth()

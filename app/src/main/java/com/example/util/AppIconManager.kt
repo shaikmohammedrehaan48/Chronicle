@@ -27,7 +27,7 @@ enum class AppIconOption(
         bgColorHex = 0xFF1F1916,
         primaryGlyphHex = 0xFFFBF5EB,
         accentHex = 0xFFD96B43,
-        subtleRingHex = 0xFF3A2E27
+        subtleRingHex = 0xFF6B564B
     ),
     OBSIDIAN(
         id = "OBSIDIAN",
@@ -36,7 +36,7 @@ enum class AppIconOption(
         bgColorHex = 0xFF0A0D12,
         primaryGlyphHex = 0xFFF2F5F7,
         accentHex = 0xFF3DD6C6,
-        subtleRingHex = 0xFF1E2630
+        subtleRingHex = 0xFF3E4C5E
     ),
     VIOLET(
         id = "VIOLET",
@@ -45,7 +45,7 @@ enum class AppIconOption(
         bgColorHex = 0xFF24113E,
         primaryGlyphHex = 0xFFFAF6FF,
         accentHex = 0xFFFF5C9A,
-        subtleRingHex = 0xFF3E2068
+        subtleRingHex = 0xFF684299
     ),
     BOTANICAL(
         id = "BOTANICAL",
@@ -54,7 +54,7 @@ enum class AppIconOption(
         bgColorHex = 0xFF152820,
         primaryGlyphHex = 0xFFF1F6F0,
         accentHex = 0xFF6FD096,
-        subtleRingHex = 0xFF274538
+        subtleRingHex = 0xFF3F6B57
     ),
     MONO(
         id = "MONO",
@@ -63,7 +63,7 @@ enum class AppIconOption(
         bgColorHex = 0xFFFAFAFA,
         primaryGlyphHex = 0xFF111111,
         accentHex = 0xFF525252,
-        subtleRingHex = 0xFFE4E4E7
+        subtleRingHex = 0xFFB4B4BC
     );
 
     companion object {

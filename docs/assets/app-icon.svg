@@ -1,38 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 190" width="740" height="190" role="img" aria-label="Chronicle 5 switchable launcher icons: Ember, Obsidian, Violet, Botanical, Mono">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 190" width="740" height="190" role="img" aria-label="Chronicle 5 switchable Calendar-Grid C launcher icons: Ember, Obsidian, Violet, Botanical, Mono">
   <rect width="740" height="190" rx="20" fill="#FBF5EB" stroke="#E5DAC8" stroke-width="1"/>
   <g transform="translate(42, 28)">
     <rect width="108" height="108" rx="26" fill="#1F1916"/>
-    <path fill="none" stroke="#3A2E27" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
-    <path fill="none" stroke="#FBF5EB" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
-    <circle cx="71.0" cy="54.0" r="5.6" fill="#D96B43"/>
+    <path fill="none" stroke="#FBF5EB" stroke-width="8.2" stroke-linecap="round" d="M70.90,70.32 A23.50,23.50 0 1 1 70.90,37.68"/>
+    <rect x="43.70" y="43.20" width="8.60" height="8.60" rx="2.2" fill="#6B564B"/>
+    <circle cx="61.0" cy="47.5" r="4.3" fill="#D96B43"/>
+    <rect x="43.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#6B564B"/>
+    <rect x="56.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#FBF5EB"/>
     <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Ember</text>
   </g>
   <g transform="translate(178, 28)">
     <rect width="108" height="108" rx="26" fill="#0A0D12"/>
-    <path fill="none" stroke="#1E2630" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
-    <path fill="none" stroke="#F2F5F7" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
-    <circle cx="71.0" cy="54.0" r="5.6" fill="#3DD6C6"/>
+    <path fill="none" stroke="#F2F5F7" stroke-width="8.2" stroke-linecap="round" d="M70.90,70.32 A23.50,23.50 0 1 1 70.90,37.68"/>
+    <rect x="43.70" y="43.20" width="8.60" height="8.60" rx="2.2" fill="#3E4C5E"/>
+    <circle cx="61.0" cy="47.5" r="4.3" fill="#3DD6C6"/>
+    <rect x="43.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#3E4C5E"/>
+    <rect x="56.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#F2F5F7"/>
     <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Obsidian</text>
   </g>
   <g transform="translate(314, 28)">
     <rect width="108" height="108" rx="26" fill="#24113E"/>
-    <path fill="none" stroke="#3E2068" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
-    <path fill="none" stroke="#FAF6FF" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
-    <circle cx="71.0" cy="54.0" r="5.6" fill="#FF5C9A"/>
+    <path fill="none" stroke="#FAF6FF" stroke-width="8.2" stroke-linecap="round" d="M70.90,70.32 A23.50,23.50 0 1 1 70.90,37.68"/>
+    <rect x="43.70" y="43.20" width="8.60" height="8.60" rx="2.2" fill="#684299"/>
+    <circle cx="61.0" cy="47.5" r="4.3" fill="#FF5C9A"/>
+    <rect x="43.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#684299"/>
+    <rect x="56.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#FAF6FF"/>
     <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Violet</text>
   </g>
   <g transform="translate(450, 28)">
     <rect width="108" height="108" rx="26" fill="#152820"/>
-    <path fill="none" stroke="#274538" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
-    <path fill="none" stroke="#F1F6F0" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
-    <circle cx="71.0" cy="54.0" r="5.6" fill="#6FD096"/>
+    <path fill="none" stroke="#F1F6F0" stroke-width="8.2" stroke-linecap="round" d="M70.90,70.32 A23.50,23.50 0 1 1 70.90,37.68"/>
+    <rect x="43.70" y="43.20" width="8.60" height="8.60" rx="2.2" fill="#3F6B57"/>
+    <circle cx="61.0" cy="47.5" r="4.3" fill="#6FD096"/>
+    <rect x="43.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#3F6B57"/>
+    <rect x="56.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#F1F6F0"/>
     <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Botanical</text>
   </g>
   <g transform="translate(586, 28)">
     <rect width="108" height="108" rx="26" fill="#FAFAFA" stroke="#D4D4D8" stroke-width="1"/>
-    <path fill="none" stroke="#E4E4E7" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
-    <path fill="none" stroke="#111111" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
-    <circle cx="71.0" cy="54.0" r="5.6" fill="#525252"/>
+    <path fill="none" stroke="#111111" stroke-width="8.2" stroke-linecap="round" d="M70.90,70.32 A23.50,23.50 0 1 1 70.90,37.68"/>
+    <rect x="43.70" y="43.20" width="8.60" height="8.60" rx="2.2" fill="#B4B4BC"/>
+    <circle cx="61.0" cy="47.5" r="4.3" fill="#525252"/>
+    <rect x="43.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#B4B4BC"/>
+    <rect x="56.70" y="56.20" width="8.60" height="8.60" rx="2.2" fill="#111111"/>
     <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Mono</text>
   </g>
 </svg>

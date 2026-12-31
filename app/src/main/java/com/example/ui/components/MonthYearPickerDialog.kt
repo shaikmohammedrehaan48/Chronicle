@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -153,11 +152,13 @@ fun MonthYearPickerDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (showYears) {
-                    val gridState = rememberLazyGridState()
-                    LaunchedEffect(showYears) {
+                    // Open directly centered on the selected/current year on frame 1 (no jump from 1950).
+                    val initialIndex = remember(draftYear) {
                         val idx = (draftYear - PICKER_MIN_YEAR).coerceIn(0, PickerYears.lastIndex)
-                        gridState.scrollToItem((idx - 8).coerceAtLeast(0))
+                        val rowStart = (idx / 4) * 4
+                        (rowStart - 4).coerceAtLeast(0)
                     }
+                    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = initialIndex)
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(4),
                         state = gridState,

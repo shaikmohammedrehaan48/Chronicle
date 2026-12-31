@@ -15,10 +15,10 @@ class ChronicleApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        LocalCrashLog.install(this)
-        ReminderScheduler.ensureChannel(this)
+        runCatching { LocalCrashLog.install(this) }
+        runCatching { ReminderScheduler.ensureChannel(this) }
         container = AppContainer(this)
-        OrphanCleanupWorker.schedulePeriodic(this)
+        runCatching { OrphanCleanupWorker.schedulePeriodic(this) }
     }
 }
 
