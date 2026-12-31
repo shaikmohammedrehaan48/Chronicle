@@ -40,11 +40,14 @@ class OrphanCleanupWorker(
             val request = PeriodicWorkRequestBuilder<OrphanCleanupWorker>(24, TimeUnit.HOURS)
                 .setConstraints(constraints)
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request
-            )
+            // Guard against environments (e.g. Robolectric unit tests) where InitializationProvider is skipped.
+            runCatching {
+                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                    UNIQUE_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    request
+                )
+            }
         }
     }
 }

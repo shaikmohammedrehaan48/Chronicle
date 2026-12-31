@@ -53,7 +53,7 @@ jobs:
           queries: security-extended
 
       - name: Compile Kotlin for CodeQL analysis
-        run: ./gradlew compileDebugKotlin --stacktrace
+        run: ./gradlew clean compileDebugKotlin --no-daemon --no-build-cache --stacktrace
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
