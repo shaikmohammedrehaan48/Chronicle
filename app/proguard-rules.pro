@@ -13,6 +13,15 @@
     public static ** valueOf(java.lang.String);
 }
 
+# Preserve SQLCipher JNI classes, constructors, fields, and native methods
+-keep class net.zetetic.database.sqlcipher.** {
+    native <methods>;
+    <fields>;
+    <init>(...);
+}
+-keep,includedescriptorclasses class net.zetetic.database.sqlcipher.** { *; }
+-keep,includedescriptorclasses interface net.zetetic.database.sqlcipher.** { *; }
+
 # Preserve line numbers for clean crash diagnostics
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

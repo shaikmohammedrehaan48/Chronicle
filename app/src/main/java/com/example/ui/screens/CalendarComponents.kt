@@ -173,7 +173,9 @@ internal fun FlatCalendarDayCell(
     modifier: Modifier = Modifier
 ) {
     val dayNumber = remember(epochDay) { DateUtils.epochDayToYmd(epochDay).day.toString() }
-    val fullDateDesc = remember(epochDay, isToday, summary) {
+    val todayLabel = stringResource(R.string.calendar_state_today)
+    val activeReminderLabel = stringResource(R.string.calendar_active_reminder_cd)
+    val fullDateDesc = remember(epochDay, isToday, summary, activeReminderLabel) {
         buildString {
             append(DateUtils.fullDateLabel(epochDay))
             val count = summary?.totalCount ?: 0
@@ -182,7 +184,7 @@ internal fun FlatCalendarDayCell(
                 val typeNames = summary?.typesPresent?.joinToString(", ") { it.label }.orEmpty()
                 if (typeNames.isNotEmpty()) append(" ($typeNames)")
             }
-            if (summary?.hasActiveReminder == true) append(", active reminder")
+            if (summary?.hasActiveReminder == true) append(", $activeReminderLabel")
         }
     }
     val primary = MaterialTheme.colorScheme.primary
@@ -235,7 +237,7 @@ internal fun FlatCalendarDayCell(
             .semantics(mergeDescendants = true) {
                 contentDescription = fullDateDesc
                 selected = isSelected
-                if (isToday) stateDescription = "Today"
+                if (isToday) stateDescription = todayLabel
             }
             .clickable(
                 interactionSource = interactionSource,

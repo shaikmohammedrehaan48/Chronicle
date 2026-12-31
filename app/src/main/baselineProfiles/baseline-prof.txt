@@ -1,0 +1,27 @@
+# Hand-authored ART Baseline Profile for Chronicle startup & core scroll paths.
+# Compiled into assets/dexopt/baseline.prof by AGP and installed via androidx.profileinstaller.
+# For even tighter coverage, regenerate on a physical device/emulator using Macrobenchmark.
+
+HSPLcom/example/ChronicleApp;->onCreate()V
+HSPLcom/example/AppContainer;-><init>(Landroid/app/Application;)V
+HSPLcom/example/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/example/MainActivity;->onStart()V
+HSPLcom/example/data/local/ChronicleDatabase;->getInstance(Landroid/content/Context;)Lcom/example/data/local/ChronicleDatabase;
+HSPLcom/example/data/security/LocalCipher;->**(**)**
+HSPLcom/example/data/security/DatabaseKeyManager;->**(**)**
+HSPLcom/example/data/repository/EntryRepository;->**(**)**
+HSPLcom/example/data/media/AttachmentStore;->**(**)**
+HSPLcom/example/data/preferences/ThemePreferences;->**(**)**
+HSPLcom/example/data/preferences/SecurityPreferences;->**(**)**
+HSPLcom/example/ui/ChronicleViewModel;->**(**)**
+HSPLcom/example/ui/screens/CalendarScreenKt;->**(**)**
+HSPLcom/example/ui/screens/CalendarComponentsKt;->**(**)**
+HSPLcom/example/ui/screens/TimelineScreenKt;->**(**)**
+HSPLcom/example/ui/screens/SearchScreenKt;->**(**)**
+HSPLcom/example/ui/screens/ThemesScreenKt;->**(**)**
+HSPLcom/example/ui/components/EntryComponentsKt;->**(**)**
+HSPLcom/example/ui/components/EntryComposerSheetKt;->**(**)**
+HSPLcom/example/ui/components/PinLockScreenKt;->**(**)**
+HSPLcom/example/ui/theme/MoodThemeKt;->**(**)**
+HSPLcom/example/ui/theme/ThemeKt;->**(**)**
+HSPLcom/example/util/DateUtils;->**(**)**

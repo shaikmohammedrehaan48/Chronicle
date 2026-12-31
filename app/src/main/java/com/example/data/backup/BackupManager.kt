@@ -258,7 +258,7 @@ object BackupManager {
     }
 
     internal fun csvCell(raw: String): String {
-        val safe = if (raw.isNotEmpty() && raw[0] in charArrayOf('=', '+', '-', '@')) {
+        val safe = if (raw.isNotEmpty() && raw[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
             "'$raw"
         } else {
             raw

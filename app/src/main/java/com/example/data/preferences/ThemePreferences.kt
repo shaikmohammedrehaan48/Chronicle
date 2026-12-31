@@ -18,6 +18,7 @@ private val Context.chronicleDataStore: DataStore<Preferences> by preferencesDat
 @Immutable
 data class AppPreferences(
     val themeId: String = "COZY_PAPER",
+    val followSystemTheme: Boolean = false,
     val weekStartsOnMonday: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val hideScreenPreview: Boolean = false
@@ -26,6 +27,7 @@ data class AppPreferences(
 class ThemePreferences(private val context: Context) {
     private object Keys {
         val THEME_ID = stringPreferencesKey("theme_template_id")
+        val FOLLOW_SYSTEM_THEME = booleanPreferencesKey("follow_system_theme")
         val WEEK_STARTS_MONDAY = booleanPreferencesKey("week_starts_monday")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val HIDE_SCREEN_PREVIEW = booleanPreferencesKey("hide_screen_preview")
@@ -34,6 +36,7 @@ class ThemePreferences(private val context: Context) {
     val preferences: Flow<AppPreferences> = context.chronicleDataStore.data.map { prefs ->
         AppPreferences(
             themeId = prefs[Keys.THEME_ID] ?: "COZY_PAPER",
+            followSystemTheme = prefs[Keys.FOLLOW_SYSTEM_THEME] ?: false,
             weekStartsOnMonday = prefs[Keys.WEEK_STARTS_MONDAY] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             hideScreenPreview = prefs[Keys.HIDE_SCREEN_PREVIEW] ?: false
@@ -42,6 +45,10 @@ class ThemePreferences(private val context: Context) {
 
     suspend fun setThemeId(themeId: String) {
         context.chronicleDataStore.edit { it[Keys.THEME_ID] = themeId }
+    }
+
+    suspend fun setFollowSystemTheme(follow: Boolean) {
+        context.chronicleDataStore.edit { it[Keys.FOLLOW_SYSTEM_THEME] = follow }
     }
 
     suspend fun setWeekStartsOnMonday(monday: Boolean) {

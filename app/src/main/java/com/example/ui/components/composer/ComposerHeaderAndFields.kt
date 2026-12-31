@@ -259,6 +259,7 @@ internal fun ComposerMoneyRow(
                 var seenDot = false
                 val filtered = buildString {
                     for (ch in raw) {
+                        if (length >= 12) break
                         if (ch.isDigit()) append(ch)
                         else if (ch == '.' && !seenDot) {
                             seenDot = true

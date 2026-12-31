@@ -71,22 +71,26 @@ class ReminderReceiver : BroadcastReceiver() {
             val appContext = context.applicationContext
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val dao = ChronicleDatabase.getInstance(appContext).chronicleDao()
-                    val now = System.currentTimeMillis()
-                    val entry = dao.getEntryEntityById(entryId)
-                    val currentTrigger = entry?.reminderAtMillis
-                    if (entry != null && entry.recurrence != RecurrenceRule.NONE && currentTrigger != null) {
-                        val nextTrigger = DateUtils.nextOccurrenceMillis(currentTrigger, entry.recurrence, now)
-                        if (nextTrigger != null) {
-                            dao.updateReminderSchedule(entryId, nextTrigger, now)
-                            ReminderScheduler.schedule(
-                                appContext,
-                                entry.copy(reminderAtMillis = nextTrigger, isReminderActive = true)
-                            )
-                            return@launch
+                    runCatching {
+                        val dao = ChronicleDatabase.getInstance(appContext).chronicleDao()
+                        val now = System.currentTimeMillis()
+                        val entry = dao.getEntryEntityById(entryId)
+                        val currentTrigger = entry?.reminderAtMillis
+                        if (entry != null && entry.isReminderActive &&
+                            entry.recurrence != RecurrenceRule.NONE && currentTrigger != null
+                        ) {
+                            val nextTrigger = DateUtils.nextOccurrenceMillis(currentTrigger, entry.recurrence, now)
+                            if (nextTrigger != null) {
+                                dao.updateReminderSchedule(entryId, nextTrigger, now)
+                                ReminderScheduler.schedule(
+                                    appContext,
+                                    entry.copy(reminderAtMillis = nextTrigger, isReminderActive = true)
+                                )
+                                return@runCatching
+                            }
                         }
+                        dao.deactivateReminder(entryId, now)
                     }
-                    dao.deactivateReminder(entryId, now)
                 } finally {
                     pendingResult.finish()
                 }

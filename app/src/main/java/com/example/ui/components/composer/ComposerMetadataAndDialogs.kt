@@ -331,7 +331,14 @@ internal fun ComposerMetadataSection(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = state.hasReminder,
+                        role = Role.Switch,
+                        onValueChange = onToggleReminder
+                    )
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -351,7 +358,7 @@ internal fun ComposerMetadataSection(
                 )
                 Switch(
                     checked = state.hasReminder,
-                    onCheckedChange = onToggleReminder,
+                    onCheckedChange = null,
                     modifier = Modifier.testTag("reminder_switch")
                 )
             }
@@ -518,7 +525,7 @@ internal fun ComposerNewTagDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = newName,
-                    onValueChange = { newName = it },
+                    onValueChange = { if (it.length <= 32) newName = it },
                     label = { Text(stringResource(R.string.composer_tag_name)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)

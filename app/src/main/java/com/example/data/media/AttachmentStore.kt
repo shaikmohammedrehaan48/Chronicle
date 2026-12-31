@@ -7,6 +7,8 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.util.LruCache
+import com.example.data.security.LocalCipher
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 
@@ -31,11 +33,12 @@ object AttachmentStore {
     }
 
     fun copyFromPickerUri(context: Context, uri: Uri): String? = runCatching {
-        val destFile = File(attachmentsDir(context), "${UUID.randomUUID()}.jpg")
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream, null, bounds)
         }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
         val orientation = context.contentResolver.openInputStream(uri)?.use { stream ->
             runCatching {
                 ExifInterface(stream).getAttributeInt(
@@ -51,13 +54,22 @@ object AttachmentStore {
             BitmapFactory.decodeStream(stream, null, decodeOpts)
         } ?: return null
 
+        val destFile = File(attachmentsDir(context), "${UUID.randomUUID()}.enc")
         val bitmap = applyExifOrientation(decoded, orientation)
-        destFile.outputStream().use { out ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 84, out)
+        var saved = false
+        try {
+            val buffer = ByteArrayOutputStream()
+            val compressed = bitmap.compress(Bitmap.CompressFormat.JPEG, 84, buffer)
+            if (compressed) {
+                LocalCipher.encryptToFile(destFile, buffer.toByteArray())
+                saved = true
+            }
+        } finally {
+            if (bitmap !== decoded) decoded.recycle()
+            bitmap.recycle()
+            if (!saved && destFile.exists()) destFile.delete()
         }
-        if (bitmap !== decoded) decoded.recycle()
-        bitmap.recycle()
-        destFile.absolutePath
+        if (saved) destFile.absolutePath else null
     }.getOrNull()
 
     fun getCachedThumbnail(path: String, reqSizePx: Int = 240): Bitmap? {
@@ -73,12 +85,14 @@ object AttachmentStore {
         val file = File(path)
         if (!file.exists()) return null
 
+        val imageBytes = runCatching { LocalCipher.decryptFile(file) }.getOrNull() ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         val opts = BitmapFactory.Options().apply {
             inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, reqSizePx)
         }
-        return BitmapFactory.decodeFile(file.absolutePath, opts)?.also {
+        return BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, opts)?.also {
             thumbCache.put(cacheKey, it)
         }
     }
@@ -87,6 +101,8 @@ object AttachmentStore {
         if (path.isNullOrBlank()) return
         runCatching {
             val file = File(path)
+            // Only remove files stored directly inside the app-private attachments directory.
+            if (file.parentFile?.name != DIR_NAME) return@runCatching
             if (file.exists()) file.delete()
             val snapshot = thumbCache.snapshot().keys
             for (k in snapshot) {

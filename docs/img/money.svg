@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 360 720">
+  <rect width="360" height="720" rx="34" fill="#FBF5EB" stroke="#9E482A" stroke-width="4"/>
+  <rect x="120" y="18" width="120" height="10" rx="5" fill="#E5DAC8"/>
+  <rect x="28" y="64" width="304" height="580" rx="16" fill="#F3EADC" stroke="#CBBBA5" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <rect x="148" y="232" width="64" height="64" rx="16" fill="#212733"/>
+  <rect x="162" y="250" width="36" height="30" rx="5" fill="#FBF5EB"/>
+  <rect x="162" y="250" width="36" height="10" rx="5" fill="#B85D3B"/>
+  <text x="180" y="346" font-family="sans-serif" font-size="22" font-weight="bold" fill="#2B211C" text-anchor="middle">Money Log</text>
+  <text x="180" y="376" font-family="sans-serif" font-size="13" fill="#5C4C42" text-anchor="middle">In / Out totals • Locale currency</text>
+  <rect x="52" y="408" width="256" height="44" rx="10" fill="#F6DFD3" stroke="#9E482A" stroke-width="1.2"/>
+  <text x="180" y="435" font-family="monospace" font-size="12" font-weight="bold" fill="#4A1F10" text-anchor="middle">TODO: replace with real screenshot</text>
+  <text x="180" y="684" font-family="sans-serif" font-size="12" fill="#5C4C42" text-anchor="middle">Chronicle • docs/img/money.svg</text>
+</svg>

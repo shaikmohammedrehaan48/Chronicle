@@ -152,7 +152,9 @@ fun CalendarScreen(
             onJumpToToday = {
                 showMonthYearPicker = false
                 onJumpToToday()
-                scope.launch { pagerState.scrollToPage(CENTER_PAGE) }
+                val currentToday = DateUtils.epochDayToYmd(DateUtils.todayEpochDay())
+                val targetPage = pageForMonth(MonthKey(currentToday.year, currentToday.month1Based))
+                scope.launch { pagerState.scrollToPage(targetPage) }
             },
             onDismiss = { showMonthYearPicker = false }
         )
@@ -170,16 +172,25 @@ fun CalendarScreen(
                 onOpenPicker = { showMonthYearPicker = true },
                 onToday = {
                     onJumpToToday()
-                    scope.launch { pagerState.scrollToPage(CENTER_PAGE) }
+                    val currentToday = DateUtils.epochDayToYmd(DateUtils.todayEpochDay())
+                    val targetPage = pageForMonth(MonthKey(currentToday.year, currentToday.month1Based))
+                    scope.launch { pagerState.scrollToPage(targetPage) }
                 }
             )
         }
 
-        val weekdayHeaders = remember(weekStartsOnMonday) {
+        val mon = stringResource(R.string.weekday_mon)
+        val tue = stringResource(R.string.weekday_tue)
+        val wed = stringResource(R.string.weekday_wed)
+        val thu = stringResource(R.string.weekday_thu)
+        val fri = stringResource(R.string.weekday_fri)
+        val sat = stringResource(R.string.weekday_sat)
+        val sun = stringResource(R.string.weekday_sun)
+        val weekdayHeaders = remember(weekStartsOnMonday, mon, tue, wed, thu, fri, sat, sun) {
             if (weekStartsOnMonday) {
-                listOf("M" to "Monday", "T" to "Tuesday", "W" to "Wednesday", "T" to "Thursday", "F" to "Friday", "S" to "Saturday", "S" to "Sunday")
+                listOf("M" to mon, "T" to tue, "W" to wed, "T" to thu, "F" to fri, "S" to sat, "S" to sun)
             } else {
-                listOf("S" to "Sunday", "M" to "Monday", "T" to "Tuesday", "W" to "Wednesday", "T" to "Thursday", "F" to "Friday", "S" to "Saturday")
+                listOf("S" to sun, "M" to mon, "T" to tue, "W" to wed, "T" to thu, "F" to fri, "S" to sat)
             }
         }
 
@@ -362,20 +373,22 @@ fun CalendarScreen(
                         key = { _, item -> "otd_${item.entry.id}" },
                         contentType = { _, item -> item.entry.type }
                     ) { _, item ->
-                        ChronicleEntryRow(
-                            item = item,
-                            onClick = { onEditEntry(item) },
-                            onToggleChecklistItem = onToggleChecklistItem,
-                            onToggleTaskComplete = onToggleTaskComplete,
-                            showDateBadge = true,
-                            onDateClick = { onSelectDay(item.entry.dateEpochDay) },
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        )
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                        Column(modifier = Modifier.animateItem()) {
+                            ChronicleEntryRow(
+                                item = item,
+                                onClick = { onEditEntry(item) },
+                                onToggleChecklistItem = onToggleChecklistItem,
+                                onToggleTaskComplete = onToggleTaskComplete,
+                                showDateBadge = true,
+                                onDateClick = { onSelectDay(item.entry.dateEpochDay) },
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
                     }
                 }
                 if (monthEntryCount > 0) {
@@ -471,15 +484,22 @@ private fun DayAgendaPane(
                 key = { _, item -> "pane_otd_${item.entry.id}" },
                 contentType = { _, item -> item.entry.type }
             ) { _, item ->
-                ChronicleEntryRow(
-                    item = item,
-                    onClick = { onEditEntry(item) },
-                    onToggleChecklistItem = onToggleChecklistItem,
-                    onToggleTaskComplete = onToggleTaskComplete,
-                    showDateBadge = true,
-                    onDateClick = { onSelectDay(item.entry.dateEpochDay) },
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
+                Column(modifier = Modifier.animateItem()) {
+                    ChronicleEntryRow(
+                        item = item,
+                        onClick = { onEditEntry(item) },
+                        onToggleChecklistItem = onToggleChecklistItem,
+                        onToggleTaskComplete = onToggleTaskComplete,
+                        showDateBadge = true,
+                        onDateClick = { onSelectDay(item.entry.dateEpochDay) },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
         if (monthEntryCount > 0) {
@@ -504,7 +524,11 @@ private fun MonthSummaryFooter(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "$monthEntryCount ${if (monthEntryCount == 1) "entry" else "entries"} this month",
+            text = stringResource(
+                if (monthEntryCount == 1) R.string.calendar_month_summary_one
+                else R.string.calendar_month_summary_many,
+                monthEntryCount
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

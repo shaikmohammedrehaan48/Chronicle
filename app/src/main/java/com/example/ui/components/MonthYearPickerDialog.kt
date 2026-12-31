@@ -112,7 +112,9 @@ fun MonthYearPickerDialog(
                         )
                         Icon(
                             imageVector = if (showYears) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = if (showYears) "Show months" else "Show years",
+                            contentDescription = stringResource(
+                                if (showYears) R.string.picker_show_months else R.string.picker_show_years
+                            ),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -128,7 +130,7 @@ fun MonthYearPickerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                contentDescription = "Previous year",
+                                contentDescription = stringResource(R.string.picker_prev_year),
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -139,7 +141,7 @@ fun MonthYearPickerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = "Next year",
+                                contentDescription = stringResource(R.string.picker_next_year),
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }

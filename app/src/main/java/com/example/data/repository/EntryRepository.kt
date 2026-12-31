@@ -269,7 +269,7 @@ class EntryRepository(
     }
 
     suspend fun addCategory(name: String, colorHex: Long): Long {
-        val cleanName = name.trim()
+        val cleanName = name.trim().take(32)
         if (cleanName.isEmpty()) return -1L
         val existing = dao.findCategoryByNameIgnoreCase(cleanName)
         if (existing != null) return existing.id
@@ -324,11 +324,35 @@ class EntryRepository(
     suspend fun importZipBackup(inputStream: InputStream): Pair<ImportSummary, BackupPreferences> {
         val attachmentsDir = File(context.filesDir, "attachments")
         val extracted = ZipBackupManager.extractZip(inputStream, attachmentsDir)
-        return importPayload(extracted.payload)
+        return try {
+            val result = importPayload(extracted.payload)
+            // Immediately remove extracted photos that belonged only to skipped duplicate entries.
+            if (extracted.restoredPhotoPaths.isNotEmpty()) {
+                val referenced = dao.getAllAttachmentPaths().toSet()
+                extracted.restoredPhotoPaths.values.forEach { path ->
+                    if (path !in referenced) AttachmentStore.deleteFileQuietly(path)
+                }
+            }
+            result
+        } catch (t: Throwable) {
+            extracted.restoredPhotoPaths.values.forEach { path ->
+                AttachmentStore.deleteFileQuietly(path)
+            }
+            throw t
+        }
     }
 
     suspend fun importJsonBackup(rawJson: String): Pair<ImportSummary, BackupPreferences> =
         importPayload(BackupManager.parseJson(rawJson))
+
+    private fun sanitizeImportedAttachmentPath(rawPath: String?): String? {
+        if (rawPath.isNullOrBlank()) return null
+        return runCatching {
+            val attachmentsBase = File(context.filesDir, "attachments").canonicalPath + File.separator
+            val candidate = File(rawPath).canonicalPath
+            if (candidate.startsWith(attachmentsBase)) candidate else null
+        }.getOrNull()
+    }
 
     private suspend fun importPayload(payload: BackupPayload): Pair<ImportSummary, BackupPreferences> {
         val existingCats = dao.getAllCategoriesOnce()
@@ -390,7 +414,7 @@ class EntryRepository(
                 reminderAtMillis = entry.reminderAtMillis,
                 isReminderActive = futureReminder,
                 recurrence = entry.recurrence,
-                attachmentPath = entry.attachmentPath,
+                attachmentPath = sanitizeImportedAttachmentPath(entry.attachmentPath),
                 createdAtMillis = entry.createdAtMillis,
                 updatedAtMillis = entry.updatedAtMillis
             )

@@ -5,7 +5,9 @@ import com.example.data.local.ChronicleDatabase
 import com.example.data.preferences.SecurityPreferences
 import com.example.data.preferences.ThemePreferences
 import com.example.data.repository.EntryRepository
+import com.example.data.security.LocalCrashLog
 import com.example.reminder.ReminderScheduler
+import com.example.work.OrphanCleanupWorker
 
 class ChronicleApp : Application() {
     lateinit var container: AppContainer
@@ -13,14 +15,16 @@ class ChronicleApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        LocalCrashLog.install(this)
         ReminderScheduler.ensureChannel(this)
         container = AppContainer(this)
+        OrphanCleanupWorker.schedulePeriodic(this)
     }
 }
 
 class AppContainer(app: Application) {
-    private val database: ChronicleDatabase = ChronicleDatabase.getInstance(app)
-    val entryRepository: EntryRepository = EntryRepository(app, database.chronicleDao())
-    val themePreferences: ThemePreferences = ThemePreferences(app)
-    val securityPreferences: SecurityPreferences = SecurityPreferences(app)
+    private val database: ChronicleDatabase by lazy { ChronicleDatabase.getInstance(app) }
+    val entryRepository: EntryRepository by lazy { EntryRepository(app, database.chronicleDao()) }
+    val themePreferences: ThemePreferences by lazy { ThemePreferences(app) }
+    val securityPreferences: SecurityPreferences by lazy { SecurityPreferences(app) }
 }

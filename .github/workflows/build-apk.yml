@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Unit Tests, Lint & Optimized Release APK
+    name: Unit Tests, Coverage, Lint & Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -37,7 +37,7 @@ jobs:
       - name: Accept Android SDK licenses and install Platform 37.0
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || true
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Prepare signing keystores (persistent secret if set, ephemeral fallback)
         env:
@@ -59,6 +59,7 @@ jobs:
           fi
           if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
             printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            echo "SIGNING_MODE=persistent" >> "$GITHUB_ENV"
             echo "Using persistent release keystore from GitHub Secrets."
           elif [ ! -f my-upload-key.jks ]; then
             keytool -genkeypair -v \
@@ -70,39 +71,83 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Chronicle Release,O=Chronicle,C=US"
-            echo "Using ephemeral CI release keystore (add RELEASE_KEYSTORE_BASE64 secret for in-place updates)."
+            echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+            echo "UNSIGNED-FOR-DISTRIBUTION: using ephemeral CI release keystore."
           fi
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Assemble R8-optimized release APK
+      - name: Assemble R8-optimized release APK & checksums
         id: build_release
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'chronicle-ci-pass' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'chronicle-ci-pass' }}
-        run: ./gradlew assembleRelease --stacktrace
+        run: |
+          ./gradlew assembleRelease --stacktrace
+          VERSION_NAME=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
+          VERSION_CODE=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | awk '{print $3}')
+          mkdir -p release
+          cp app/build/outputs/apk/release/app-release.apk "release/chronicle-${VERSION_NAME}-${VERSION_CODE}.apk"
+          (cd release && sha256sum "chronicle-${VERSION_NAME}-${VERSION_CODE}.apk" > SHA256SUMS.txt)
+          ls -lh release/
+          cat release/SHA256SUMS.txt
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "release/chronicle-${VERSION_NAME}-${VERSION_CODE}.apk"
+          fi
 
-      - name: Upload Chronicle Release APK
+      - name: Upload Chronicle Release APK & SHA256SUMS
         if: steps.build_release.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
           name: Chronicle-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            release/chronicle-*.apk
+            release/SHA256SUMS.txt
           retention-days: 30
 
-      - name: Run unit, migration, security & Compose UI smoke tests
+      - name: Run unit, migration, security & Compose UI tests with JaCoCo coverage
         run: |
           for attempt in 1 2 3; do
-            ./gradlew testDebugUnitTest --stacktrace && exit 0
+            ./gradlew testDebugUnitTest jacocoDebugUnitTestReport --stacktrace && exit 0
             if [ "$attempt" -lt 3 ]; then
               echo "Unit test task failed on attempt $attempt; retrying in 15s..."
               sleep 15
             fi
           done
           exit 1
+
+      - name: Print JaCoCo line coverage summary
+        if: always()
+        run: |
+          XML="app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml"
+          if [ -f "$XML" ]; then
+            python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml").getroot()
+          for c in root.findall("counter"):
+              if c.attrib["type"] == "LINE":
+                  missed = int(c.attrib["missed"])
+                  covered = int(c.attrib["covered"])
+                  total = missed + covered
+                  pct = (100.0 * covered / total) if total else 0.0
+                  print(f"JaCoCo LINE coverage: {covered}/{total} ({pct:.1f}%)")
+          PY
+          else
+            echo "JaCoCo XML not found."
+          fi
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: jacoco-coverage-report
+          path: app/build/reports/jacoco/jacocoDebugUnitTestReport/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Run Android Lint
         run: ./gradlew lintDebug --stacktrace
@@ -134,6 +179,9 @@ jobs:
       contents: write
 
     steps:
+      - name: Checkout changelog
+        uses: actions/checkout@v6
+
       - name: Download built APK artifact
         uses: actions/download-artifact@v6
         with:
@@ -143,5 +191,8 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/app-release.apk
+          files: |
+            dist/chronicle-*.apk
+            dist/SHA256SUMS.txt
+          body_path: CHANGELOG.md
           generate_release_notes: true

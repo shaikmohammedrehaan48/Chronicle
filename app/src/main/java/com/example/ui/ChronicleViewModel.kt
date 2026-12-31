@@ -79,6 +79,8 @@ class ChronicleViewModel(
     private val _isBackupBusy = MutableStateFlow(false)
     val isBackupBusy: StateFlow<Boolean> = _isBackupBusy.asStateFlow()
 
+    private val _todayEpochDay = MutableStateFlow(initialToday)
+
     private val _retryTick = MutableStateFlow(0)
 
     private val _isDayEntriesLoaded = MutableStateFlow(false)
@@ -122,6 +124,7 @@ class ChronicleViewModel(
 
     private var lastDeletedEntry: JournalEntryWithDetails? = null
     private var nextDraftKey = 1L
+    private var isVerifyingPin = false
     private val pendingTempAttachments = mutableSetOf<String>()
 
     val appPreferences: StateFlow<AppPreferences> = themePreferences.preferences
@@ -170,9 +173,12 @@ class ChronicleViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0 to 0.0)
 
-    val onThisDayEntries: StateFlow<List<JournalEntryWithDetails>> = _retryTick
-        .flatMapLatest {
-            repository.observeOnThisDayEntries(DateUtils.todayEpochDay()).catch { emit(emptyList()) }
+    val onThisDayEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
+        _todayEpochDay,
+        _retryTick
+    ) { today, _ -> today }
+        .flatMapLatest { today ->
+            repository.observeOnThisDayEntries(today).catch { emit(emptyList()) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -189,21 +195,6 @@ class ChronicleViewModel(
                 .catch {
                     _isDayEntriesLoaded.value = true
                     _loadError.value = "Couldn't load entries for this day."
-                    emit(emptyList())
-                }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val allEntries: StateFlow<List<JournalEntryWithDetails>> = _retryTick
-        .flatMapLatest {
-            repository.observeAllEntries()
-                .onEach {
-                    _isTimelineLoaded.value = true
-                    _loadError.value = null
-                }
-                .catch {
-                    _isTimelineLoaded.value = true
-                    _loadError.value = "Couldn't load timeline entries."
                     emit(emptyList())
                 }
         }
@@ -278,7 +269,6 @@ class ChronicleViewModel(
             runCatching {
                 repository.ensureDefaultCategories()
                 repository.cleanupExpiredReminders()
-                withContext(Dispatchers.IO) { repository.clearOrphanedAttachments() }
             }.onFailure {
                 _loadError.value = "Couldn't prepare local database."
             }
@@ -306,7 +296,17 @@ class ChronicleViewModel(
         if (_visibleMonth.value != month) _visibleMonth.value = month
     }
 
-    fun jumpToToday() = selectDay(DateUtils.todayEpochDay())
+    fun refreshTodayIfNeeded() {
+        val current = DateUtils.todayEpochDay()
+        if (_todayEpochDay.value != current) {
+            _todayEpochDay.value = current
+        }
+    }
+
+    fun jumpToToday() {
+        refreshTodayIfNeeded()
+        selectDay(_todayEpochDay.value)
+    }
 
     fun jumpToDateFromOutside(epochDay: Long) {
         selectDay(epochDay)
@@ -454,7 +454,9 @@ class ChronicleViewModel(
             state.moneyAmountText.trim().replace(",", "").toDoubleOrNull()
         } else null
 
-        if (state.type == EntryType.MONEY && (parsedAmount == null || parsedAmount <= 0.0)) {
+        if (state.type == EntryType.MONEY &&
+            (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount <= 0.0 || parsedAmount > 1_000_000_000.0)
+        ) {
             _composerState.update { it?.copy(errorMessage = "Enter a valid amount for this money log.") }
             return
         }
@@ -676,17 +678,29 @@ class ChronicleViewModel(
 
     fun unlockWithPin(pin: String, onResult: (Boolean) -> Unit) {
         val sec = securityPreferences ?: run { onResult(true); return }
+        if (isVerifyingPin) return
+        isVerifyingPin = true
         viewModelScope.launch {
-            val ok = sec.verifyPin(pin)
-            if (ok) _isUnlocked.value = true
-            onResult(ok)
+            try {
+                val ok = sec.verifyPin(pin)
+                if (ok) _isUnlocked.value = true
+                onResult(ok)
+            } finally {
+                isVerifyingPin = false
+            }
         }
     }
 
     fun verifyPinOnly(pin: String, onResult: (Boolean) -> Unit) {
         val sec = securityPreferences ?: run { onResult(true); return }
+        if (isVerifyingPin) return
+        isVerifyingPin = true
         viewModelScope.launch {
-            onResult(sec.verifyPin(pin))
+            try {
+                onResult(sec.verifyPin(pin))
+            } finally {
+                isVerifyingPin = false
+            }
         }
     }
 
@@ -714,6 +728,10 @@ class ChronicleViewModel(
 
     fun selectTemplate(template: ThemeTemplate) {
         viewModelScope.launch { themePreferences.setThemeId(template.id) }
+    }
+
+    fun setFollowSystemTheme(follow: Boolean) {
+        viewModelScope.launch { themePreferences.setFollowSystemTheme(follow) }
     }
 
     fun setWeekStartsOnMonday(monday: Boolean) {

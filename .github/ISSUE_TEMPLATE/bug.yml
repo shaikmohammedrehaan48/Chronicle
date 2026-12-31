@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a crash, bug, or incorrect behavior in Chronicle
+title: "[Bug]: "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **do not** share your PIN, `chronicle.db`, or personal journal exports.
+        For security vulnerabilities, use **Security → Report a vulnerability** instead.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Calendar
+        2. Tap '+'
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Chronicle version (versionName / versionCode)
+      placeholder: "e.g. 1.0 / 1 (GitHub Release APK)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      placeholder: "e.g. Pixel 7a, Android 16 (API 36)"
+    validations:
+      required: true
+  - type: textarea
+    id: crash
+    attributes:
+      label: Optional redacted crash report
+      description: Paste from Themes → Copy last crash report after reviewing it.
+      render: text
