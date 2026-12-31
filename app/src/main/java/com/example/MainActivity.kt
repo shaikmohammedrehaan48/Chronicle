@@ -1,14 +1,18 @@
 package com.example
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
@@ -24,7 +28,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -97,6 +100,8 @@ import com.example.ui.screens.TimelineScreen
 import com.example.ui.theme.ChronicleTheme
 import com.example.ui.theme.ThemeTemplate
 import com.example.ui.theme.toSpec
+import com.example.util.AppIconOption
+import com.example.util.BiometricHelper
 
 private const val RELOCK_BACKGROUND_TIMEOUT_MS = 30_000L
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
@@ -109,7 +114,22 @@ private enum class PinFlowMode {
     VERIFY_DISABLE
 }
 
-class MainActivity : ComponentActivity() {
+private fun resolveDisplayTemplate(
+    selected: ThemeTemplate,
+    followSystemTheme: Boolean,
+    systemDark: Boolean
+): ThemeTemplate = if (followSystemTheme) {
+    val selectedIsDark = selected.toSpec().tokens.isDark
+    when {
+        systemDark && !selectedIsDark -> ThemeTemplate.MIDNIGHT
+        !systemDark && selectedIsDark -> ThemeTemplate.COZY_PAPER
+        else -> selected
+    }
+} else {
+    selected
+}
+
+class MainActivity : FragmentActivity() {
     private var viewModelRef: ChronicleViewModel? = null
     private var backgroundedAtMs: Long = 0L
 
@@ -121,6 +141,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val appContainer = (application as ChronicleApp).container
+        val bootPrefs = appContainer.themePreferences.readBootPreferences()
+        val initialSystemDark =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val initialTemplate = resolveDisplayTemplate(
+            selected = ThemeTemplate.fromId(bootPrefs.themeId),
+            followSystemTheme = bootPrefs.followSystemTheme,
+            systemDark = initialSystemDark
+        )
+        window.setBackgroundDrawable(ColorDrawable(initialTemplate.toSpec().colorScheme.background.toArgb()))
+
         val launchDateDay = intent?.getLongExtra(ReminderScheduler.EXTRA_DATE_EPOCH_DAY, -1L) ?: -1L
         val launchEntryId = intent?.getLongExtra(ReminderScheduler.EXTRA_ENTRY_ID, -1L) ?: -1L
 
@@ -129,7 +159,8 @@ class MainActivity : ComponentActivity() {
                 factory = ChronicleViewModel.Factory(
                     repository = appContainer.entryRepository,
                     themePreferences = appContainer.themePreferences,
-                    securityPreferences = appContainer.securityPreferences
+                    securityPreferences = appContainer.securityPreferences,
+                    initialPreferences = bootPrefs
                 )
             )
             viewModelRef = viewModel
@@ -145,15 +176,10 @@ class MainActivity : ComponentActivity() {
             val activeTemplate by viewModel.activeTemplate.collectAsStateWithLifecycle()
             val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
-            val resolvedTemplate = if (prefs.followSystemTheme) {
-                val selectedIsDark = activeTemplate.toSpec().tokens.isDark
-                when {
-                    systemDark && !selectedIsDark -> ThemeTemplate.MIDNIGHT
-                    !systemDark && selectedIsDark -> ThemeTemplate.COZY_PAPER
-                    else -> activeTemplate
-                }
-            } else {
-                activeTemplate
+            val resolvedTemplate = resolveDisplayTemplate(activeTemplate, prefs.followSystemTheme, systemDark)
+
+            LaunchedEffect(resolvedTemplate) {
+                window.setBackgroundDrawable(ColorDrawable(resolvedTemplate.toSpec().colorScheme.background.toArgb()))
             }
 
             LaunchedEffect(prefs.hideScreenPreview) {
@@ -207,12 +233,20 @@ class MainActivity : ComponentActivity() {
  */
 @Composable
 private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
+    val context = LocalContext.current
+    val activity = context as? FragmentActivity
     val isSecurityLoaded by viewModel.isSecurityLoaded.collectAsStateWithLifecycle()
     val securityState by viewModel.securityState.collectAsStateWithLifecycle()
     val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
+    val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
+    val activeIconOption = remember(prefs.appIconId) { AppIconOption.fromId(prefs.appIconId) }
+    val canUseBiometrics = remember(context) { BiometricHelper.canUseBiometrics(context) }
 
     val wrongPinMsg = stringResource(R.string.app_lock_wrong_pin)
     val mismatchPinMsg = stringResource(R.string.app_lock_mismatch_pin)
+    val bioTitle = stringResource(R.string.biometric_prompt_title)
+    val bioSubtitle = stringResource(R.string.biometric_prompt_subtitle)
+    val bioUsePin = stringResource(R.string.biometric_use_pin)
     var unlockError by remember { mutableStateOf<String?>(null) }
 
     if (!isSecurityLoaded) {
@@ -221,11 +255,37 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
     }
 
     if (securityState.isPinEnabled && !isUnlocked) {
+        val showBiometric = securityState.isBiometricEnabled && canUseBiometrics && activity != null
+        val triggerBiometric: () -> Unit = {
+            if (activity != null && securityState.lockoutUntilMillis <= System.currentTimeMillis()) {
+                BiometricHelper.promptBiometric(
+                    activity = activity,
+                    title = bioTitle,
+                    subtitle = bioSubtitle,
+                    negativeButtonText = bioUsePin,
+                    onSuccess = {
+                        unlockError = null
+                        viewModel.unlockWithBiometric()
+                    },
+                    onError = { err ->
+                        if (!err.isNullOrBlank()) unlockError = err
+                    }
+                )
+            }
+        }
+        LaunchedEffect(showBiometric, isUnlocked) {
+            if (showBiometric && !isUnlocked && securityState.lockoutUntilMillis <= System.currentTimeMillis()) {
+                triggerBiometric()
+            }
+        }
         PinLockScreen(
             title = stringResource(R.string.app_name),
             subtitle = stringResource(R.string.app_lock_enter_subtitle),
             errorMessage = unlockError,
             lockoutUntilMillis = securityState.lockoutUntilMillis,
+            appIconOption = activeIconOption,
+            showBiometricButton = showBiometric,
+            onBiometricClick = if (showBiometric) triggerBiometric else null,
             onPinComplete = { pin ->
                 viewModel.unlockWithPin(pin) { ok ->
                     unlockError = if (ok) null else wrongPinMsg
@@ -433,6 +493,8 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
                                     AppDestination.THEMES -> ThemesRoute(
                                         viewModel = viewModel,
                                         isPinEnabled = securityState.isPinEnabled,
+                                        isBiometricEnabled = securityState.isBiometricEnabled,
+                                        canUseBiometrics = canUseBiometrics,
                                         onOpenPinSettings = {
                                             if (securityState.isPinEnabled) {
                                                 showPinOptionsDialog = true
@@ -490,6 +552,7 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
                 ),
                 errorMessage = setupError,
                 lockoutUntilMillis = if (pinFlowMode == PinFlowMode.VERIFY_DISABLE) securityState.lockoutUntilMillis else 0L,
+                appIconOption = activeIconOption,
                 onPinComplete = { pin ->
                     when (pinFlowMode) {
                         PinFlowMode.SETUP -> {
@@ -579,7 +642,7 @@ private fun CalendarRoute(viewModel: ChronicleViewModel) {
     val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
     val glyphSummaries by viewModel.monthGlyphSummaries.collectAsStateWithLifecycle()
     val monthEntryCount by viewModel.monthEntryCount.collectAsStateWithLifecycle()
-    val monthMoneyTotals by viewModel.monthMoneyTotals.collectAsStateWithLifecycle()
+    val visibleMonthEntries by viewModel.visibleMonthEntries.collectAsStateWithLifecycle()
     val onThisDayEntries by viewModel.onThisDayEntries.collectAsStateWithLifecycle()
     val selectedDayEntries by viewModel.selectedDayEntries.collectAsStateWithLifecycle()
     val isLoaded by viewModel.isDayEntriesLoaded.collectAsStateWithLifecycle()
@@ -591,7 +654,7 @@ private fun CalendarRoute(viewModel: ChronicleViewModel) {
         weekStartsOnMonday = prefs.weekStartsOnMonday,
         hapticsEnabled = prefs.hapticsEnabled,
         monthEntryCount = monthEntryCount,
-        monthMoneyTotals = monthMoneyTotals,
+        visibleMonthEntries = visibleMonthEntries,
         onThisDayEntries = onThisDayEntries,
         glyphSummaries = glyphSummaries,
         selectedDayEntries = selectedDayEntries,
@@ -669,8 +732,11 @@ private fun SearchRoute(viewModel: ChronicleViewModel) {
 private fun ThemesRoute(
     viewModel: ChronicleViewModel,
     isPinEnabled: Boolean,
+    isBiometricEnabled: Boolean,
+    canUseBiometrics: Boolean,
     onOpenPinSettings: () -> Unit
 ) {
+    val context = LocalContext.current
     val activeTemplate by viewModel.activeTemplate.collectAsStateWithLifecycle()
     val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
     val isBackupBusy by viewModel.isBackupBusy.collectAsStateWithLifecycle()
@@ -679,15 +745,24 @@ private fun ThemesRoute(
         activeTemplate = activeTemplate,
         preferences = prefs,
         isPinEnabled = isPinEnabled,
+        isBiometricEnabled = isBiometricEnabled,
+        canUseBiometrics = canUseBiometrics,
         isBackupBusy = isBackupBusy,
         onSelectTemplate = viewModel::selectTemplate,
+        onSelectAppIcon = { option ->
+            val applied = AppIconOption.apply(context, option)
+            viewModel.setAppIcon(option.id, option.displayName, applied)
+        },
         onToggleFollowSystemTheme = viewModel::setFollowSystemTheme,
         onToggleMondayStart = viewModel::setWeekStartsOnMonday,
         onToggleHaptics = viewModel::setHapticsEnabled,
         onToggleHidePreview = viewModel::setHideScreenPreview,
+        onToggleBiometric = viewModel::setBiometricEnabled,
         onOpenPinSettings = onOpenPinSettings,
         onExportZip = viewModel::exportZipBackup,
+        onExportEncryptedZip = viewModel::exportEncryptedZipBackup,
         onImportZip = viewModel::importZipBackup,
+        onImportEncryptedZip = viewModel::importEncryptedZipBackup,
         onExportJson = viewModel::exportBackupJson,
         onExportCsv = viewModel::exportCsv,
         onImportJson = viewModel::importBackupJson

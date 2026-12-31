@@ -3,9 +3,13 @@ package com.example
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.example.data.local.JournalEntryEntity
 import com.example.data.model.EntryType
+import com.example.data.model.JournalEntryWithDetails
+import com.example.data.model.MoneyDirection
 import com.example.data.model.SearchFilterState
 import com.example.ui.MonthKey
 import com.example.ui.TimelineFilterState
@@ -154,5 +158,100 @@ class ChronicleUiSmokeTest {
         }
         composeRule.onNodeWithTag("search_input").performTextInput("coffee")
         assertEquals("coffee", query)
+    }
+
+    @Test
+    fun `PinLockScreen triggers biometric callback when enabled`() {
+        var biometricClicked = false
+        composeRule.setContent {
+            ChronicleTheme(template = ThemeTemplate.COZY_PAPER) {
+                PinLockScreen(
+                    title = "Chronicle",
+                    subtitle = "Enter PIN",
+                    errorMessage = null,
+                    showBiometricButton = true,
+                    onBiometricClick = { biometricClicked = true },
+                    onPinComplete = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("pin_biometric_button").performClick()
+        assertEquals(true, biometricClicked)
+    }
+
+    @Test
+    fun `CalendarScreen month summary dots open filtered details popup`() {
+        val today = DateUtils.todayEpochDay()
+        val ymd = DateUtils.epochDayToYmd(today)
+        val moneyIn = JournalEntryWithDetails(
+            entry = JournalEntryEntity(
+                id = 1,
+                dateEpochDay = today,
+                type = EntryType.MONEY,
+                title = "Salary Bonus",
+                moneyAmount = 500.0,
+                moneyDirection = MoneyDirection.RECEIVED
+            ),
+            category = null,
+            checklist = emptyList()
+        )
+        val moneyOut = JournalEntryWithDetails(
+            entry = JournalEntryEntity(
+                id = 2,
+                dateEpochDay = today,
+                type = EntryType.MONEY,
+                title = "Grocery Run",
+                moneyAmount = 45.0,
+                moneyDirection = MoneyDirection.SPENT
+            ),
+            category = null,
+            checklist = emptyList()
+        )
+        val memory = JournalEntryWithDetails(
+            entry = JournalEntryEntity(
+                id = 3,
+                dateEpochDay = today,
+                type = EntryType.MEMORY,
+                title = "Sunset Walk"
+            ),
+            category = null,
+            checklist = emptyList()
+        )
+        val task = JournalEntryWithDetails(
+            entry = JournalEntryEntity(
+                id = 4,
+                dateEpochDay = today,
+                type = EntryType.TASK,
+                title = "Call Dentist"
+            ),
+            category = null,
+            checklist = emptyList()
+        )
+
+        composeRule.setContent {
+            ChronicleTheme(template = ThemeTemplate.COZY_PAPER) {
+                CalendarScreen(
+                    visibleMonth = MonthKey(ymd.year, ymd.month1Based),
+                    selectedDay = today,
+                    weekStartsOnMonday = true,
+                    hapticsEnabled = false,
+                    monthEntryCount = 4,
+                    visibleMonthEntries = listOf(moneyIn, moneyOut, memory, task),
+                    glyphSummaries = emptyMap(),
+                    selectedDayEntries = emptyList(),
+                    isLoaded = true,
+                    onSetVisibleMonth = {},
+                    onSelectDay = {},
+                    onJumpToToday = {},
+                    onQuickAdd = {},
+                    onEditEntry = {},
+                    onToggleChecklistItem = { _, _ -> },
+                    onToggleTaskComplete = { _, _ -> }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("month_summary_money_in").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("month_summary_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Salary Bonus").assertIsDisplayed()
     }
 }

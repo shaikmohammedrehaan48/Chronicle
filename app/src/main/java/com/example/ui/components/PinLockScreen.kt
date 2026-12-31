@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.util.AppIconOption
 import kotlinx.coroutines.delay
 
 /**
@@ -64,6 +65,9 @@ fun PinLockScreen(
     subtitle: String,
     errorMessage: String?,
     lockoutUntilMillis: Long = 0L,
+    appIconOption: AppIconOption = AppIconOption.EMBER,
+    showBiometricButton: Boolean = false,
+    onBiometricClick: (() -> Unit)? = null,
     onPinComplete: (String) -> Unit,
     onCancel: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -114,11 +118,9 @@ fun PinLockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Lock,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(34.dp)
+            ChronicleLogoMark(
+                option = appIconOption,
+                modifier = Modifier.size(56.dp)
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
@@ -223,7 +225,25 @@ fun PinLockScreen(
                         modifier = Modifier.size(68.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (onCancel == null) {
+                        if (showBiometricButton && onBiometricClick != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .alpha(if (!isLockedOut) 1f else 0.45f)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .clickable(enabled = !isLockedOut, role = Role.Button, onClick = onBiometricClick)
+                                    .testTag("pin_biometric_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Fingerprint,
+                                    contentDescription = stringResource(R.string.cd_unlock_biometric),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        } else if (onCancel == null) {
                             Spacer(modifier = Modifier.size(68.dp))
                         }
                     }
