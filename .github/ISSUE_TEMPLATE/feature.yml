@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an offline-first improvement for Chronicle
+title: "[Feature]: "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Chronicle is strictly offline-first (zero `INTERNET` permission, no accounts, no telemetry).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What workflow is missing or harder than it should be?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the simplest design that fits Chronicle.
+    validations:
+      required: true
+  - type: checkboxes
+    id: offline
+    attributes:
+      label: Compatibility check
+      options:
+        - label: Works fully offline without adding INTERNET permission or telemetry
+          required: true
