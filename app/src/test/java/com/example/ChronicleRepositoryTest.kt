@@ -208,40 +208,60 @@ class ChronicleRepositoryTest {
     }
 
     @Test
-    fun `backup export and import restores entries and skips duplicates on re-import`() = runTest {
+    fun `backup export and import restores entries, sanitizes external paths, and skips duplicates`() = runTest {
         repository.ensureDefaultCategories()
         val moneyCatId = repository.addCategory("Money", 0xFF1F9D6B)
-        repository.saveEntry(
-            entry = JournalEntryEntity(
-                dateEpochDay = 20806,
-                type = EntryType.MONEY,
-                title = "Mom",
-                body = "Train ticket",
-                moneyAmount = 40.0,
-                moneyDirection = MoneyDirection.RECEIVED,
-                categoryId = moneyCatId,
-                recurrence = RecurrenceRule.MONTHLY,
-                attachmentPath = "/tmp/receipt.jpg",
-                createdAtMillis = 1_750_000_000_000L
-            ),
-            checklistItems = emptyList(),
-            preserveTimestamps = true
-        )
-        val json = repository.exportJsonBackup("COZY_PAPER", true, true)
+        val safeDir = java.io.File(context.filesDir, "attachments").apply { mkdirs() }
+        val safePhoto = java.io.File(safeDir, "receipt.jpg").apply { writeText("img") }
+        try {
+            repository.saveEntry(
+                entry = JournalEntryEntity(
+                    dateEpochDay = 20806,
+                    type = EntryType.MONEY,
+                    title = "Mom",
+                    body = "Train ticket",
+                    moneyAmount = 40.0,
+                    moneyDirection = MoneyDirection.RECEIVED,
+                    categoryId = moneyCatId,
+                    recurrence = RecurrenceRule.MONTHLY,
+                    attachmentPath = safePhoto.absolutePath,
+                    createdAtMillis = 1_750_000_000_000L
+                ),
+                checklistItems = emptyList(),
+                preserveTimestamps = true
+            )
+            repository.saveEntry(
+                entry = JournalEntryEntity(
+                    dateEpochDay = 20807,
+                    type = EntryType.NOTE,
+                    title = "Tampered path",
+                    attachmentPath = "/data/user/0/com.aistudio.chronicle.kqvzmt/databases/chronicle.db",
+                    createdAtMillis = 1_750_000_000_500L
+                ),
+                checklistItems = emptyList(),
+                preserveTimestamps = true
+            )
+            val json = repository.exportJsonBackup("COZY_PAPER", true, true)
 
-        db.clearAllTables()
-        val (firstImport, prefs) = repository.importJsonBackup(json)
-        assertEquals(1, firstImport.importedEntries)
-        assertEquals(0, firstImport.skippedDuplicates)
-        assertEquals("COZY_PAPER", prefs.themeId)
+            db.clearAllTables()
+            val (firstImport, prefs) = repository.importJsonBackup(json)
+            assertEquals(2, firstImport.importedEntries)
+            assertEquals(0, firstImport.skippedDuplicates)
+            assertEquals("COZY_PAPER", prefs.themeId)
 
-        val imported = repository.observeAllEntries().first().single().entry
-        assertEquals(RecurrenceRule.MONTHLY, imported.recurrence)
-        assertEquals("/tmp/receipt.jpg", imported.attachmentPath)
+            val importedEntries = repository.observeAllEntries().first()
+            val money = importedEntries.first { it.entry.title == "Mom" }.entry
+            val tampered = importedEntries.first { it.entry.title == "Tampered path" }.entry
+            assertEquals(RecurrenceRule.MONTHLY, money.recurrence)
+            assertEquals(safePhoto.canonicalPath, money.attachmentPath)
+            assertNull(tampered.attachmentPath)
 
-        val (secondImport, _) = repository.importJsonBackup(json)
-        assertEquals(0, secondImport.importedEntries)
-        assertEquals(1, secondImport.skippedDuplicates)
+            val (secondImport, _) = repository.importJsonBackup(json)
+            assertEquals(0, secondImport.importedEntries)
+            assertEquals(2, secondImport.skippedDuplicates)
+        } finally {
+            safePhoto.delete()
+        }
     }
 
     @Test

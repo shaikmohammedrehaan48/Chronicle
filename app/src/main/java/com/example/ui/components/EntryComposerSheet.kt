@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -136,6 +137,7 @@ fun EntryComposerSheet(
         mutableStateOf(state.hasReminder || state.categoryId != null || state.moodEmoji != null)
     }
     var notificationDeniedHint by remember { mutableStateOf(false) }
+    val photoCopyErrorMsg = stringResource(R.string.composer_photo_copy_error)
     val initialSnapshot = remember(state.editingId, state.createdAtMillis) { state }
 
     val hasUnsavedChanges = state.title != initialSnapshot.title ||
@@ -200,6 +202,8 @@ fun EntryComposerSheet(
                     }
                     onRegisterTempAttachment(copied)
                     onUpdate { it.copy(attachmentPath = copied) }
+                } else {
+                    onUpdate { it.copy(errorMessage = photoCopyErrorMsg) }
                 }
             }
         }
@@ -248,10 +252,16 @@ fun EntryComposerSheet(
                 )
             }
 
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .weight(1f),
+                contentAlignment = Alignment.TopCenter
+            ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 720.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -458,6 +468,7 @@ fun EntryComposerSheet(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
+            }
             }
         }
     }

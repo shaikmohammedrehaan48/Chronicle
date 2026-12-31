@@ -2,6 +2,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
+  jacoco
 }
 
 android {
@@ -47,6 +48,7 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      enableUnitTestCoverage = true
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -65,7 +67,17 @@ android {
     htmlReport = true
     xmlReport = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all {
+        it.extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) {
+          isIncludeNoLocationClasses = true
+          excludes = listOf("jdk.internal.*")
+        }
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
@@ -87,6 +99,9 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.profileinstaller)
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.sqlcipher.android)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -108,4 +123,51 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
+}
+
+tasks.register<JacocoReport>("jacocoDebugUnitTestReport") {
+  dependsOn("testDebugUnitTest")
+
+  reports {
+    xml.required.set(true)
+    html.required.set(true)
+  }
+
+  val fileFilter = listOf(
+    "**/R.class",
+    "**/R$*.class",
+    "**/BuildConfig.*",
+    "**/Manifest*.*",
+    "**/*Test*.*",
+    "android/**/*.*",
+    "**/*_Impl*.*"
+  )
+
+  val buildDirFile = layout.buildDirectory.get().asFile
+  classDirectories.setFrom(
+    fileTree(buildDirFile) {
+      include(
+        "intermediates/javac/debug/classes/**",
+        "intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes/**",
+        "tmp/kotlin-classes/debug/**"
+      )
+      exclude(fileFilter)
+    }
+  )
+
+  sourceDirectories.setFrom(
+    files(
+      "$projectDir/src/main/java",
+      "$projectDir/src/main/kotlin"
+    )
+  )
+
+  executionData.setFrom(
+    fileTree(buildDirFile) {
+      include(
+        "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec",
+        "jacoco/testDebugUnitTest.exec"
+      )
+    }
+  )
 }

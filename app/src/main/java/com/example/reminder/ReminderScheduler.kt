@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import com.example.R
 import com.example.data.local.JournalEntryEntity
+import com.example.data.model.MoneyDirection
 
 object ReminderScheduler {
     const val CHANNEL_ID = "chronicle_reminders_channel"
@@ -92,7 +93,7 @@ object ReminderScheduler {
     private fun buildPendingIntent(context: Context, entry: JournalEntryEntity): PendingIntent {
         val snippet = buildString {
             if (entry.moneyAmount != null && entry.moneyDirection != null) {
-                val verb = if (entry.moneyDirection.name == "RECEIVED") "Received" else "Spent"
+                val verb = if (entry.moneyDirection == MoneyDirection.RECEIVED) "Received" else "Spent"
                 append(verb)
                 append(" ")
                 append(com.example.util.DateUtils.formatCurrency(entry.moneyAmount))

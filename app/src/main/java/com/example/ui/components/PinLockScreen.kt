@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -133,17 +137,27 @@ fun PinLockScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            val enteredCd = stringResource(R.string.pin_digits_entered_cd, digits.length)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = "${digits.length} of 4 digits entered"
+                    contentDescription = enteredCd
                 }
             ) {
                 repeat(4) { idx ->
                     val filled = idx < digits.length
+                    val dotScale by animateFloatAsState(
+                        targetValue = if (filled) 1.15f else 1f,
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumHigh),
+                        label = "pin_dot_scale_$idx"
+                    )
                     Box(
                         modifier = Modifier
                             .size(16.dp)
+                            .graphicsLayer {
+                                scaleX = dotScale
+                                scaleY = dotScale
+                            }
                             .clip(CircleShape)
                             .background(
                                 if (filled) MaterialTheme.colorScheme.primary

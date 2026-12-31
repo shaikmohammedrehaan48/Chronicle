@@ -5,11 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -39,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +89,15 @@ fun TimelineScreen(
         } else null
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 680.dp)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -114,7 +123,9 @@ fun TimelineScreen(
                         border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
                         shape = RoundedCornerShape(style.chipCorner),
                         modifier = Modifier.testTag("timeline_filter_all")
@@ -128,7 +139,9 @@ fun TimelineScreen(
                         border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
                         shape = RoundedCornerShape(style.chipCorner),
                         modifier = Modifier.testTag("timeline_filter_${type.name.lowercase()}")
@@ -149,7 +162,9 @@ fun TimelineScreen(
                         border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
                         shape = RoundedCornerShape(style.chipCorner),
                         modifier = Modifier.testTag("timeline_filter_reminders")
@@ -296,35 +311,34 @@ fun TimelineScreen(
                             key = { "tl_${it.entry.id}" },
                             contentType = { it.entry.type }
                         ) { item ->
-                            Column(modifier = Modifier.animateItem()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(IntrinsicSize.Min)
-                                ) {
-                                    // Subtle Chronicle journal date rail linking entries under the same day.
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(start = 19.dp)
-                                            .width(1.5.dp)
-                                            .fillMaxHeight()
-                                            .background(MaterialTheme.colorScheme.outlineVariant)
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        ChronicleEntryRow(
-                                            item = item,
-                                            onClick = { onEditEntry(item) },
-                                            onToggleChecklistItem = onToggleChecklistItem,
-                                            onToggleTaskComplete = onToggleTaskComplete,
-                                            modifier = Modifier.padding(start = 4.dp, end = 12.dp)
-                                        )
-                                        HorizontalDivider(
-                                            thickness = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                            modifier = Modifier.padding(start = 12.dp, end = 18.dp)
+                            val railColor = MaterialTheme.colorScheme.outlineVariant
+                            Column(
+                                modifier = Modifier
+                                    .animateItem()
+                                    .fillMaxWidth()
+                                    // Draw the continuous journal date rail directly on the canvas (no IntrinsicSize pass).
+                                    .drawBehind {
+                                        val x = 20.dp.toPx()
+                                        drawLine(
+                                            color = railColor,
+                                            start = Offset(x, 0f),
+                                            end = Offset(x, size.height),
+                                            strokeWidth = 1.5.dp.toPx()
                                         )
                                     }
-                                }
+                            ) {
+                                ChronicleEntryRow(
+                                    item = item,
+                                    onClick = { onEditEntry(item) },
+                                    onToggleChecklistItem = onToggleChecklistItem,
+                                    onToggleTaskComplete = onToggleTaskComplete,
+                                    modifier = Modifier.padding(start = 24.dp, end = 12.dp)
+                                )
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(start = 32.dp, end = 18.dp)
+                                )
                             }
                         }
                     }
@@ -351,5 +365,6 @@ fun TimelineScreen(
                 }
             }
         }
+    }
     }
 }

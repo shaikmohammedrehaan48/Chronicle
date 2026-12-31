@@ -22,7 +22,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,6 +61,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -92,6 +95,8 @@ import com.example.ui.screens.SearchScreen
 import com.example.ui.screens.ThemesScreen
 import com.example.ui.screens.TimelineScreen
 import com.example.ui.theme.ChronicleTheme
+import com.example.ui.theme.ThemeTemplate
+import com.example.ui.theme.toSpec
 
 private const val RELOCK_BACKGROUND_TIMEOUT_MS = 30_000L
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
@@ -139,6 +144,17 @@ class MainActivity : ComponentActivity() {
 
             val activeTemplate by viewModel.activeTemplate.collectAsStateWithLifecycle()
             val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val resolvedTemplate = if (prefs.followSystemTheme) {
+                val selectedIsDark = activeTemplate.toSpec().tokens.isDark
+                when {
+                    systemDark && !selectedIsDark -> ThemeTemplate.MIDNIGHT
+                    !systemDark && selectedIsDark -> ThemeTemplate.COZY_PAPER
+                    else -> activeTemplate
+                }
+            } else {
+                activeTemplate
+            }
 
             LaunchedEffect(prefs.hideScreenPreview) {
                 if (prefs.hideScreenPreview) {
@@ -148,7 +164,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            ChronicleTheme(template = activeTemplate) {
+            ChronicleTheme(template = resolvedTemplate) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -166,6 +182,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        viewModelRef?.refreshTodayIfNeeded()
         val last = backgroundedAtMs
         backgroundedAtMs = 0L
         if (last > 0L && (System.currentTimeMillis() - last) > RELOCK_BACKGROUND_TIMEOUT_MS) {
@@ -275,6 +292,13 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
                                 onClick = { viewModel.navigateTo(dest) },
                                 icon = { Icon(dest.icon(selected), contentDescription = null) },
                                 label = { Text(destLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
                                 modifier = Modifier.testTag("nav_${dest.name.lowercase()}")
                             )
                         }
@@ -657,6 +681,7 @@ private fun ThemesRoute(
         isPinEnabled = isPinEnabled,
         isBackupBusy = isBackupBusy,
         onSelectTemplate = viewModel::selectTemplate,
+        onToggleFollowSystemTheme = viewModel::setFollowSystemTheme,
         onToggleMondayStart = viewModel::setWeekStartsOnMonday,
         onToggleHaptics = viewModel::setHapticsEnabled,
         onToggleHidePreview = viewModel::setHideScreenPreview,

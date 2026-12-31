@@ -7,6 +7,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.security.DatabaseKeyManager
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
     entities = [
@@ -86,16 +88,25 @@ abstract class ChronicleDatabase : RoomDatabase() {
             }
         }
 
+        private const val DB_NAME = "chronicle.db"
+
         fun getInstance(context: Context): ChronicleDatabase {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    ChronicleDatabase::class.java,
-                    "chronicle.db"
-                )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-                    .build()
-                    .also { INSTANCE = it }
+                INSTANCE ?: run {
+                    val appContext = context.applicationContext
+                    DatabaseKeyManager.loadNativeLibrary()
+                    val passphrase = DatabaseKeyManager.getOrCreatePassphrase(appContext)
+                    DatabaseKeyManager.migratePlaintextIfNeeded(appContext, DB_NAME, passphrase)
+                    Room.databaseBuilder(
+                        appContext,
+                        ChronicleDatabase::class.java,
+                        DB_NAME
+                    )
+                        .openHelperFactory(SupportOpenHelperFactory(passphrase))
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                        .build()
+                        .also { INSTANCE = it }
+                }
             }
         }
     }
