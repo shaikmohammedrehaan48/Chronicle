@@ -74,11 +74,11 @@ Every template switches colors, corner geometry, border style, and bundled font 
 | Area | Highlights |
 | --- | --- |
 | **Calendar View** | Fixed 42-slot (`6×7`) swipeable month pager with entry-type glyphs, dual-ring active reminder badge, Monday/Sunday week start toggle, optional subtle haptics, Month/Year picker (`1950–2100`), tablet two-pane layout (`>= 600.dp` `NavigationRail`), and landscape display-cutout insets. |
-| **Timeline View** | Reverse-chronological log grouped by date, filter chips by entry type and active alerts, `In / Out` money totals, one-tap `Open day` jump back to Calendar. |
-| **Instant Search** | Offline Room search across titles, bodies, categories, checklists, and moods with SQL wildcard escaping (`%`, `_`, `\`), bounded `This Week` / `This Month` calendar ranges, and keyboard `Search` action handling. |
-| **Entry Composer** | Same-window editor with animated open/close, pinned validation banner, unsaved-changes discard guard, safe save-before-close error recovery, checklist editor, zero-permission Photo Picker copied to app-private storage (EXIF-rotated + 12 MB byte-sized `LruCache`), moods, custom color tags, and recurring reminders (`Once`, `Daily`, `Weekly`, `Monthly`). |
+| **Timeline View** | Reverse-chronological log grouped by date with windowed paging (`100` entries per page + `Show older entries`), filter chips by entry type and active alerts, accurate full-dataset `In / Out` money totals, one-tap `Open day` jump back to Calendar. |
+| **Instant Search** | Offline Room v4 **FTS4** prefix search over titles & bodies (plus escaped SQL wildcard fallback for `%`, `_`, `\`, and symbols), category/checklist/mood filters, bounded `This Week` / `This Month` calendar ranges, and keyboard `Search` action handling. |
+| **Entry Composer** | Same-window editor with spring slide transition, delayed IME focus (no mid-transition stutter), pinned validation banner, unsaved-changes discard guard, safe save-before-close error recovery, checklist editor, zero-permission Photo Picker copied to app-private storage (EXIF-rotated + 12 MB byte-sized `LruCache` + stale orphan cleanup), moods, custom color tags, and recurring reminders (`Once`, `Daily`, `Weekly`, `Monthly`). |
 | **Reminders** | `AlarmManager` exact-alarm scheduling with battery-friendly fallback, boot-completed rescheduling (`BootCompletedReceiver`), and automatic recurrence advancement preserving month-end days. |
-| **Privacy & PIN Lock** | Optional 4-digit PIN stored as a random 16-byte salt + SHA-256 hash in a dedicated DataStore (excluded from backup), 30-second background auto-relock, and current-PIN verification before turning off the lock. |
+| **Privacy & PIN Lock** | Optional 4-digit PIN hashed with **PBKDF2** (`120,000` iterations, 16-byte random salt, transparent upgrade from legacy SHA-256), persistent exponential brute-force cooldown (`30s`–`5m` after 5 wrong guesses), 30-second background auto-relock, current-PIN verification before turning off, and optional **`FLAG_SECURE` ("Hide screen preview")** toggle to blur recent apps and block screenshots. |
 | **Backup & Export** | Schema v1/v2-compatible JSON export & duplicate-safe merge import (note: photos remain on device and are not embedded in JSON) plus CSV spreadsheet export with formula-injection neutralization (`=`, `+`, `-`, `@`). |
 | **Accessibility** | `48.dp` minimum touch targets, WCAG AA contrast across all 7 themes, merged TalkBack semantics on day cells, named tag color swatches with checkmarks, `Role.Checkbox`/`Role.RadioButton` semantics, `font_scale = 2.0`-safe flexible heights, and 12h/24h system time format. |
 
@@ -191,11 +191,11 @@ Chronicle/
 | **Languages** | Kotlin (`2.4.21`), XML (Android resources & manifests), SQL (Room queries & migrations), YAML (GitHub Actions) |
 | **UI** | Jetpack Compose (BOM `2026.06.01`), Material 3, Material Icons Extended |
 | **Architecture** | Single-Activity Compose, MVVM + `StateFlow`, narrow per-route state collection |
-| **Persistence** | Room `2.7.0` (SQLite, schema v3 with migrations `1→2` and `2→3`), DataStore Preferences `1.1.7` |
+| **Persistence** | Room `2.7.0` (SQLite, schema v4 with `exportSchema = true`, migrations `1→2`, `2→3`, `3→4` FTS4), DataStore Preferences `1.1.7` |
 | **Async** | `kotlinx.coroutines` `1.10.2` |
 | **Scheduling** | Android `AlarmManager` + `BroadcastReceiver` (`POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`) |
 | **Build** | Android Gradle Plugin `9.1.1`, Gradle `9.3.1`, KSP `2.3.14`, Java 11 bytecode (JDK 21 toolchain for Robolectric 4.16.1 / API 36 tests) |
-| **Testing** | JUnit 4, Robolectric `4.16.1`, `kotlinx-coroutines-test`, AndroidX Test |
+| **Testing** | JUnit 4, Robolectric `4.16.1`, Compose UI Test (`ChronicleUiSmokeTest`), `kotlinx-coroutines-test`, Android Lint |
 
 ---
 
@@ -205,16 +205,16 @@ Chronicle/
 
 1. Open the **[Actions](https://github.com/shaikmohammedrehaan48/Chronicle/actions/workflows/build-apk.yml)** tab of this repository.
 2. Click the latest green **Build Chronicle APK** run.
-3. Under **Artifacts**, download **`Chronicle-debug-apk`**.
-4. Unzip it to get `app-debug.apk`, then install it on your phone:
+3. Under **Artifacts**, download **`Chronicle-release-apk`** (R8-optimized, non-debuggable for smooth 60/120Hz performance).
+4. Unzip it to get `app-release.apk`, then install it on your phone:
    - **Direct on phone:** transfer the APK and tap it (allow *Install unknown apps* if prompted).
    - **Via USB / `adb`:**
      ```bash
-     adb install -r app-debug.apk
+     adb install -r app-release.apk
      adb shell am start -n com.aistudio.chronicle.kqvzmt/com.example.MainActivity
      ```
 
-> **Maintainers:** pushing a version tag (`git tag v1.0.0 && git push origin v1.0.0`) automatically publishes a GitHub Release with `app-debug.apk` attached.
+> **Maintainers:** add `RELEASE_KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, and `KEY_PASSWORD` in repository **Secrets** so every CI release APK updates in place with the same signing key. Without those secrets, CI falls back to an ephemeral key (uninstall the previous build before installing a new one). Pushing a version tag (`git tag v1.0.0 && git push origin v1.0.0`) automatically publishes a GitHub Release with `app-release.apk` attached.
 
 ### Option 2: Build locally from CLI *(no Android Studio needed)*
 

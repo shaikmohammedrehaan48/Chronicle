@@ -19,7 +19,8 @@ private val Context.chronicleDataStore: DataStore<Preferences> by preferencesDat
 data class AppPreferences(
     val themeId: String = "COZY_PAPER",
     val weekStartsOnMonday: Boolean = true,
-    val hapticsEnabled: Boolean = true
+    val hapticsEnabled: Boolean = true,
+    val hideScreenPreview: Boolean = false
 )
 
 class ThemePreferences(private val context: Context) {
@@ -27,13 +28,15 @@ class ThemePreferences(private val context: Context) {
         val THEME_ID = stringPreferencesKey("theme_template_id")
         val WEEK_STARTS_MONDAY = booleanPreferencesKey("week_starts_monday")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val HIDE_SCREEN_PREVIEW = booleanPreferencesKey("hide_screen_preview")
     }
 
     val preferences: Flow<AppPreferences> = context.chronicleDataStore.data.map { prefs ->
         AppPreferences(
             themeId = prefs[Keys.THEME_ID] ?: "COZY_PAPER",
             weekStartsOnMonday = prefs[Keys.WEEK_STARTS_MONDAY] ?: true,
-            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            hideScreenPreview = prefs[Keys.HIDE_SCREEN_PREVIEW] ?: false
         )
     }
 
@@ -47,5 +50,9 @@ class ThemePreferences(private val context: Context) {
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.chronicleDataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setHideScreenPreview(hide: Boolean) {
+        context.chronicleDataStore.edit { it[Keys.HIDE_SCREEN_PREVIEW] = hide }
     }
 }

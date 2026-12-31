@@ -56,7 +56,6 @@ lint-results*.html
 lint-results*.xml
 coverage/
 .android-preview/
-app/schemas/
 
 # Local AI / design tooling state
 .aistudio/

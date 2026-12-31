@@ -29,12 +29,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,24 +48,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import kotlinx.coroutines.delay
 
 /**
- * Scrollable, font-scale-safe 4-digit PIN lock overlay / setup keypad.
- * Works on every Android device (API 24+) without extra dependencies or biometric hardware.
+ * Scrollable, font-scale-safe 4-digit PIN lock overlay / setup keypad
+ * with persistent exponential lockout countdown support.
  */
 @Composable
 fun PinLockScreen(
     title: String,
     subtitle: String,
     errorMessage: String?,
+    lockoutUntilMillis: Long = 0L,
     onPinComplete: (String) -> Unit,
     onCancel: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var digits by remember(title) { mutableStateOf("") }
+    var remainingSeconds by remember(lockoutUntilMillis) {
+        mutableIntStateOf(computeRemainingSeconds(lockoutUntilMillis))
+    }
+
+    LaunchedEffect(lockoutUntilMillis) {
+        while (true) {
+            val left = computeRemainingSeconds(lockoutUntilMillis)
+            remainingSeconds = left
+            if (left <= 0) break
+            delay(500L)
+        }
+    }
+
+    val isLockedOut = remainingSeconds > 0
+    val displayError = when {
+        isLockedOut -> stringResource(R.string.app_lock_cooldown_message, remainingSeconds)
+        else -> errorMessage
+    }
 
     fun pushDigit(d: String) {
-        if (digits.length >= 4) return
+        if (isLockedOut || digits.length >= 4) return
         val next = digits + d
         digits = next
         if (next.length == 4) {
@@ -144,12 +167,13 @@ fun PinLockScreen(
                     .heightIn(min = 24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (!errorMessage.isNullOrBlank()) {
+                if (!displayError.isNullOrBlank()) {
                     Text(
-                        text = errorMessage,
+                        text = displayError,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("pin_lock_error")
                     )
                 }
             }
@@ -170,6 +194,7 @@ fun PinLockScreen(
                         row.forEach { digit ->
                             PinKeyButton(
                                 label = digit,
+                                enabled = !isLockedOut,
                                 onClick = { pushDigit(digit) },
                                 modifier = Modifier.testTag("pin_key_$digit")
                             )
@@ -190,6 +215,7 @@ fun PinLockScreen(
                     }
                     PinKeyButton(
                         label = "0",
+                        enabled = !isLockedOut,
                         onClick = { pushDigit("0") },
                         modifier = Modifier.testTag("pin_key_0")
                     )
@@ -197,7 +223,7 @@ fun PinLockScreen(
                         modifier = Modifier
                             .size(68.dp)
                             .clip(CircleShape)
-                            .clickable(enabled = digits.isNotEmpty(), role = Role.Button) {
+                            .clickable(enabled = !isLockedOut && digits.isNotEmpty(), role = Role.Button) {
                                 if (digits.isNotEmpty()) digits = digits.dropLast(1)
                             }
                             .testTag("pin_key_backspace"),
@@ -206,7 +232,7 @@ fun PinLockScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Backspace,
                             contentDescription = stringResource(R.string.cd_delete_digit),
-                            tint = if (digits.isNotEmpty()) MaterialTheme.colorScheme.onBackground
+                            tint = if (!isLockedOut && digits.isNotEmpty()) MaterialTheme.colorScheme.onBackground
                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                             modifier = Modifier.size(22.dp)
                         )
@@ -230,18 +256,25 @@ fun PinLockScreen(
     }
 }
 
+private fun computeRemainingSeconds(lockoutUntilMillis: Long): Int {
+    val diff = lockoutUntilMillis - System.currentTimeMillis()
+    return if (diff <= 0L) 0 else ((diff + 999L) / 1000L).toInt()
+}
+
 @Composable
 private fun PinKeyButton(
     label: String,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .size(68.dp)
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(

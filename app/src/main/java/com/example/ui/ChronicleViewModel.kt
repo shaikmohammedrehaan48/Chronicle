@@ -65,6 +65,8 @@ class ChronicleViewModel(
     private val _timelineFilter = MutableStateFlow(TimelineFilterState())
     val timelineFilter: StateFlow<TimelineFilterState> = _timelineFilter.asStateFlow()
 
+    private val _timelineLimit = MutableStateFlow(100)
+
     private val _searchFilter = MutableStateFlow(SearchFilterState())
     val searchFilter: StateFlow<SearchFilterState> = _searchFilter.asStateFlow()
 
@@ -193,7 +195,7 @@ class ChronicleViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val filteredTimelineEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
+    private val allFilteredTimelineEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
         allEntries,
         _timelineFilter
     ) { entries, filter ->
@@ -203,6 +205,32 @@ class ChronicleViewModel(
             matchesType && matchesReminder
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredTimelineEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
+        allFilteredTimelineEntries,
+        _timelineLimit
+    ) { entries, limit ->
+        if (entries.size > limit) entries.take(limit) else entries
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val hasMoreTimelineEntries: StateFlow<Boolean> = combine(
+        allFilteredTimelineEntries,
+        _timelineLimit
+    ) { entries, limit -> entries.size > limit }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val timelineMoneySummary: StateFlow<Pair<Double, Double>?> = combine(
+        allFilteredTimelineEntries,
+        _timelineFilter
+    ) { entries, filter ->
+        if (filter.type == EntryType.MONEY) {
+            val received = entries.filter { it.entry.moneyDirection != MoneyDirection.SPENT }
+                .sumOf { it.entry.moneyAmount ?: 0.0 }
+            val spent = entries.filter { it.entry.moneyDirection == MoneyDirection.SPENT }
+                .sumOf { it.entry.moneyAmount ?: 0.0 }
+            received to spent
+        } else null
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val searchResults: StateFlow<List<JournalEntryWithDetails>> = combine(
         _searchFilter.debounce { filter -> if (filter.query.isBlank()) 0L else 120L },
@@ -228,6 +256,7 @@ class ChronicleViewModel(
             runCatching {
                 repository.ensureDefaultCategories()
                 repository.cleanupExpiredReminders()
+                withContext(Dispatchers.IO) { repository.clearOrphanedAttachments() }
             }.onFailure {
                 _loadError.value = "Couldn't prepare local database."
             }
@@ -275,11 +304,17 @@ class ChronicleViewModel(
     }
 
     fun setTimelineTypeFilter(type: EntryType?) {
+        _timelineLimit.value = 100
         _timelineFilter.update { it.copy(type = type, onlyReminders = false) }
     }
 
     fun toggleTimelineReminderFilter() {
+        _timelineLimit.value = 100
         _timelineFilter.update { it.copy(type = null, onlyReminders = !it.onlyReminders) }
+    }
+
+    fun loadMoreTimelineEntries() {
+        _timelineLimit.update { it + 100 }
     }
 
     fun updateSearchQuery(query: String) = _searchFilter.update { it.copy(query = query) }
@@ -624,6 +659,10 @@ class ChronicleViewModel(
 
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch { themePreferences.setHapticsEnabled(enabled) }
+    }
+
+    fun setHideScreenPreview(hide: Boolean) {
+        viewModelScope.launch { themePreferences.setHideScreenPreview(hide) }
     }
 
     class Factory(

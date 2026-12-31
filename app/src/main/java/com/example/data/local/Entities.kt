@@ -3,6 +3,7 @@ package com.example.data.local
 import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Fts4
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.data.model.EntryType
@@ -77,4 +78,15 @@ data class ChecklistItemEntity(
     val text: String,
     val isDone: Boolean = false,
     val sortOrder: Int = 0
+)
+
+/**
+ * External-content FTS4 virtual table kept in sync with entries(title, body)
+ * for fast offline full-text prefix search as journals grow into thousands of entries.
+ */
+@Fts4(contentEntity = JournalEntryEntity::class)
+@Entity(tableName = "entries_fts")
+data class JournalEntryFtsEntity(
+    val title: String,
+    val body: String
 )

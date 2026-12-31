@@ -55,6 +55,9 @@ fun TimelineScreen(
     filter: TimelineFilterState,
     isLoaded: Boolean = true,
     loadError: String? = null,
+    hasMoreEntries: Boolean = false,
+    moneySummaryOverride: Pair<Double, Double>? = null,
+    onLoadMore: () -> Unit = {},
     onRetry: () -> Unit = {},
     onSelectType: (EntryType?) -> Unit,
     onToggleReminders: () -> Unit,
@@ -71,7 +74,7 @@ fun TimelineScreen(
     }
     val style = ChronicleTheme.style
 
-    val moneySummary = remember(entries, filter.type) {
+    val moneySummary = moneySummaryOverride ?: remember(entries, filter.type) {
         if (filter.type == EntryType.MONEY) {
             val received = entries.filter { it.entry.moneyDirection != MoneyDirection.SPENT }
                 .sumOf { it.entry.moneyAmount ?: 0.0 }
@@ -200,6 +203,26 @@ fun TimelineScreen(
                             Text(stringResource(R.string.action_retry))
                         }
                     }
+
+                    if (hasMoreEntries) {
+                        item(key = "tl_load_more") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                TextButton(
+                                    onClick = onLoadMore,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("timeline_load_more_button")
+                                ) {
+                                    Text(stringResource(R.string.timeline_load_more))
+                                }
+                            }
+                        }
+                    }
                 }
             }
             !isLoaded -> Box(modifier = Modifier.fillMaxSize())
@@ -295,6 +318,26 @@ fun TimelineScreen(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                     modifier = Modifier.padding(horizontal = 18.dp)
                                 )
+                            }
+                        }
+                    }
+
+                    if (hasMoreEntries) {
+                        item(key = "tl_load_more") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                TextButton(
+                                    onClick = onLoadMore,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("timeline_load_more_button")
+                                ) {
+                                    Text(stringResource(R.string.timeline_load_more))
+                                }
                             }
                         }
                     }

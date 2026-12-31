@@ -119,6 +119,40 @@ interface ChronicleDao {
         maxEpochDay: Long? = null
     ): Flow<List<JournalEntryWithDetails>>
 
+    @Transaction
+    @Query(
+        """
+        SELECT DISTINCT e.* FROM entries e
+        LEFT JOIN categories c ON e.categoryId = c.id
+        LEFT JOIN checklist_items ci ON ci.entryId = e.id
+        WHERE (
+            e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH :ftsQuery)
+            OR c.name LIKE '%' || :likeQuery || '%' ESCAPE '\'
+            OR ci.text LIKE '%' || :likeQuery || '%' ESCAPE '\'
+        )
+        AND (:typeName IS NULL OR e.type = :typeName)
+        AND (:categoryId IS NULL OR e.categoryId = :categoryId)
+        AND (:moodEmoji IS NULL OR e.moodEmoji = :moodEmoji)
+        AND (:onlyWithReminder = 0 OR e.isReminderActive = 1)
+        AND (:minEpochDay IS NULL OR e.dateEpochDay >= :minEpochDay)
+        AND (:maxEpochDay IS NULL OR e.dateEpochDay <= :maxEpochDay)
+        ORDER BY e.dateEpochDay DESC, e.createdAtMillis DESC
+        """
+    )
+    fun searchEntriesFts(
+        ftsQuery: String,
+        likeQuery: String,
+        typeName: String?,
+        categoryId: Long?,
+        moodEmoji: String?,
+        onlyWithReminder: Boolean,
+        minEpochDay: Long?,
+        maxEpochDay: Long? = null
+    ): Flow<List<JournalEntryWithDetails>>
+
+    @Query("SELECT attachmentPath FROM entries WHERE attachmentPath IS NOT NULL")
+    suspend fun getAllAttachmentPaths(): List<String>
+
     @Query("SELECT * FROM categories ORDER BY isBuiltIn DESC, name ASC")
     fun observeCategories(): Flow<List<CategoryEntity>>
 

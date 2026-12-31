@@ -17,12 +17,12 @@ permissions:
 
 jobs:
   build:
-    name: Unit Tests & Optimized Release APK
+    name: Unit Tests, Lint & Optimized Release APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -39,7 +39,12 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || true
 
-      - name: Generate ephemeral signing keystores for CI
+      - name: Prepare signing keystores (persistent secret if set, ephemeral fallback)
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v \
@@ -52,38 +57,43 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-          if [ ! -f my-upload-key.jks ]; then
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            echo "Using persistent release keystore from GitHub Secrets."
+          elif [ ! -f my-upload-key.jks ]; then
             keytool -genkeypair -v \
               -keystore my-upload-key.jks \
-              -storepass "${{ secrets.STORE_PASSWORD || 'chronicle-ci-pass' }}" \
-              -alias upload \
-              -keypass "${{ secrets.KEY_PASSWORD || 'chronicle-ci-pass' }}" \
+              -storepass "${STORE_PASSWORD:-chronicle-ci-pass}" \
+              -alias "${KEY_ALIAS:-upload}" \
+              -keypass "${KEY_PASSWORD:-chronicle-ci-pass}" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Chronicle Release,O=Chronicle,C=US"
+            echo "Using ephemeral CI release keystore (add RELEASE_KEYSTORE_BASE64 secret for in-place updates)."
           fi
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Assemble R8-optimized release APK (fast, smooth 120Hz runtime)
+      - name: Assemble R8-optimized release APK
         id: build_release
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'chronicle-ci-pass' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'chronicle-ci-pass' }}
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Upload Chronicle Release APK
         if: steps.build_release.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Chronicle-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 30
 
-      - name: Run unit tests (JDK 21 / Robolectric API 36)
+      - name: Run unit, migration, security & Compose UI smoke tests
         run: |
           for attempt in 1 2 3; do
             ./gradlew testDebugUnitTest --stacktrace && exit 0
@@ -94,9 +104,21 @@ jobs:
           done
           exit 1
 
+      - name: Run Android Lint
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Upload Lint report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload test reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: unit-test-reports
           path: app/build/reports/tests/
@@ -113,7 +135,7 @@ jobs:
 
     steps:
       - name: Download built APK artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: Chronicle-release-apk
           path: dist/

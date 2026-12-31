@@ -62,6 +62,7 @@ fun ThemesScreen(
     onSelectTemplate: (ThemeTemplate) -> Unit,
     onToggleMondayStart: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onToggleHidePreview: (Boolean) -> Unit = {},
     onOpenPinSettings: () -> Unit,
     onExportJson: ((String) -> Unit) -> Unit,
     onExportCsv: ((String) -> Unit) -> Unit,
@@ -239,6 +240,39 @@ fun ThemesScreen(
                 testTag = "pin_lock_settings_row",
                 onClick = onOpenPinSettings
             )
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 18.dp)
+            )
+        }
+
+        item(key = "privacy_hide_preview") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleHidePreview(!preferences.hideScreenPreview) }
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.pref_hide_preview_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.pref_hide_preview_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = preferences.hideScreenPreview,
+                    onCheckedChange = onToggleHidePreview,
+                    modifier = Modifier.testTag("hide_preview_switch")
+                )
+            }
             HorizontalDivider(
                 thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),

@@ -61,7 +61,11 @@
     <string name="app_lock_verify_disable_title">Enter current PIN</string>
     <string name="app_lock_verify_disable_subtitle">Confirm your PIN to turn off app lock</string>
     <string name="app_lock_wrong_pin">Incorrect PIN. Try again.</string>
+    <string name="app_lock_cooldown_message">Too many attempts. Try again in %1$ds.</string>
     <string name="app_lock_mismatch_pin">PINs did not match. Start again.</string>
+    <string name="pref_hide_preview_title">Hide screen preview</string>
+    <string name="pref_hide_preview_subtitle">Blur app contents in recent apps and block screenshots</string>
+    <string name="timeline_load_more">Show older entries</string>
     <string name="app_lock_disable_title">PIN lock options</string>
     <string name="app_lock_disable_message">Choose whether to change your PIN or turn off the lock.</string>
     <string name="app_lock_change_pin">Change PIN</string>

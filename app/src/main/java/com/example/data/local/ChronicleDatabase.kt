@@ -12,10 +12,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         CategoryEntity::class,
         JournalEntryEntity::class,
-        ChecklistItemEntity::class
+        ChecklistItemEntity::class,
+        JournalEntryFtsEntity::class
     ],
-    version = 3,
-    exportSchema = false
+    version = 4,
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class ChronicleDatabase : RoomDatabase() {
@@ -72,6 +73,19 @@ abstract class ChronicleDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds FTS4 virtual table for fast offline full-text search over entry titles and bodies. */
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE VIRTUAL TABLE IF NOT EXISTS `entries_fts`
+                    USING FTS4(`title` TEXT NOT NULL, `body` TEXT NOT NULL, content=`entries`)
+                    """.trimIndent()
+                )
+                db.execSQL("INSERT INTO `entries_fts`(`entries_fts`) VALUES('rebuild')")
+            }
+        }
+
         fun getInstance(context: Context): ChronicleDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -79,7 +93,7 @@ abstract class ChronicleDatabase : RoomDatabase() {
                     ChronicleDatabase::class.java,
                     "chronicle.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -92,6 +92,68 @@ class ChronicleRepositoryTest {
     }
 
     @Test
+    fun `search uses FTS4 prefix matching for alphanumeric words`() = runTest {
+        repository.saveEntry(
+            entry = JournalEntryEntity(
+                dateEpochDay = 20803,
+                type = EntryType.NOTE,
+                title = "Groceries list",
+                body = "Buy fresh strawberries and sourdough"
+            ),
+            checklistItems = emptyList()
+        )
+        repository.saveEntry(
+            entry = JournalEntryEntity(
+                dateEpochDay = 20804,
+                type = EntryType.NOTE,
+                title = "Car service",
+                body = "Replace wiper blades"
+            ),
+            checklistItems = emptyList()
+        )
+
+        val ftsResults = repository.searchEntries(SearchFilterState(query = "strawber")).first()
+        assertEquals(1, ftsResults.size)
+        assertEquals("Groceries list", ftsResults[0].entry.title)
+    }
+
+    @Test
+    fun `clearOrphanedAttachments removes stale unreferenced files only`() = runTest {
+        val dir = java.io.File(context.filesDir, "attachments").apply { mkdirs() }
+        val referenced = java.io.File(dir, "keep.jpg").apply {
+            writeText("keep")
+            setLastModified(System.currentTimeMillis() - 100_000_000L)
+        }
+        val staleOrphan = java.io.File(dir, "orphan.jpg").apply {
+            writeText("drop")
+            setLastModified(System.currentTimeMillis() - 100_000_000L)
+        }
+        val freshOrphan = java.io.File(dir, "fresh.jpg").apply {
+            writeText("recent")
+        }
+        try {
+            repository.saveEntry(
+                entry = JournalEntryEntity(
+                    dateEpochDay = 20809,
+                    type = EntryType.MEMORY,
+                    title = "Photo entry",
+                    attachmentPath = referenced.absolutePath
+                ),
+                checklistItems = emptyList()
+            )
+            val removed = repository.clearOrphanedAttachments(minAgeMs = 86_400_000L)
+            assertEquals(1, removed)
+            assertTrue(referenced.exists())
+            assertFalse(staleOrphan.exists())
+            assertTrue(freshOrphan.exists())
+        } finally {
+            referenced.delete()
+            staleOrphan.delete()
+            freshOrphan.delete()
+        }
+    }
+
+    @Test
     fun `cleanupExpiredReminders deactivates past reminders only`() = runTest {
         val now = System.currentTimeMillis()
         val pastId = repository.saveEntry(
@@ -211,6 +273,7 @@ class ChronicleRepositoryTest {
             val supportDb = helper.writableDatabase
             ChronicleDatabase.MIGRATION_1_2.migrate(supportDb)
             ChronicleDatabase.MIGRATION_2_3.migrate(supportDb)
+            ChronicleDatabase.MIGRATION_3_4.migrate(supportDb)
 
             supportDb.query("SELECT COUNT(*) FROM categories").use { c ->
                 c.moveToFirst()
@@ -224,6 +287,10 @@ class ChronicleRepositoryTest {
             }
             supportDb.query("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'index_categories_name'").use { c ->
                 assertTrue(c.moveToFirst())
+            }
+            supportDb.query("SELECT title FROM entries_fts WHERE entries_fts MATCH 'Standup*'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Standup", c.getString(0))
             }
         } finally {
             helper.close()

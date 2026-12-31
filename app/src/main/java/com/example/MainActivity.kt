@@ -3,6 +3,7 @@ package com.example
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -137,6 +138,15 @@ class MainActivity : ComponentActivity() {
             }
 
             val activeTemplate by viewModel.activeTemplate.collectAsStateWithLifecycle()
+            val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
+
+            LaunchedEffect(prefs.hideScreenPreview) {
+                if (prefs.hideScreenPreview) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
 
             ChronicleTheme(template = activeTemplate) {
                 Surface(
@@ -198,6 +208,7 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
             title = stringResource(R.string.app_name),
             subtitle = stringResource(R.string.app_lock_enter_subtitle),
             errorMessage = unlockError,
+            lockoutUntilMillis = securityState.lockoutUntilMillis,
             onPinComplete = { pin ->
                 viewModel.unlockWithPin(pin) { ok ->
                     unlockError = if (ok) null else wrongPinMsg
@@ -454,6 +465,7 @@ private fun ChronicleRootScreen(viewModel: ChronicleViewModel) {
                     }
                 ),
                 errorMessage = setupError,
+                lockoutUntilMillis = if (pinFlowMode == PinFlowMode.VERIFY_DISABLE) securityState.lockoutUntilMillis else 0L,
                 onPinComplete = { pin ->
                     when (pinFlowMode) {
                         PinFlowMode.SETUP -> {
@@ -572,6 +584,8 @@ private fun CalendarRoute(viewModel: ChronicleViewModel) {
 private fun TimelineRoute(viewModel: ChronicleViewModel) {
     val timelineFilter by viewModel.timelineFilter.collectAsStateWithLifecycle()
     val timelineEntries by viewModel.filteredTimelineEntries.collectAsStateWithLifecycle()
+    val hasMoreEntries by viewModel.hasMoreTimelineEntries.collectAsStateWithLifecycle()
+    val moneySummary by viewModel.timelineMoneySummary.collectAsStateWithLifecycle()
     val isLoaded by viewModel.isTimelineLoaded.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()
 
@@ -580,6 +594,9 @@ private fun TimelineRoute(viewModel: ChronicleViewModel) {
         filter = timelineFilter,
         isLoaded = isLoaded,
         loadError = loadError,
+        hasMoreEntries = hasMoreEntries,
+        moneySummaryOverride = moneySummary,
+        onLoadMore = viewModel::loadMoreTimelineEntries,
         onRetry = viewModel::retryLoad,
         onSelectType = viewModel::setTimelineTypeFilter,
         onToggleReminders = viewModel::toggleTimelineReminderFilter,
@@ -638,6 +655,7 @@ private fun ThemesRoute(
         onSelectTemplate = viewModel::selectTemplate,
         onToggleMondayStart = viewModel::setWeekStartsOnMonday,
         onToggleHaptics = viewModel::setHapticsEnabled,
+        onToggleHidePreview = viewModel::setHideScreenPreview,
         onOpenPinSettings = onOpenPinSettings,
         onExportJson = viewModel::exportBackupJson,
         onExportCsv = viewModel::exportCsv,

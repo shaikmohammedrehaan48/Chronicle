@@ -92,7 +92,8 @@ class EntryRepository(
         filter: SearchFilterState,
         weekStartsOnMonday: Boolean = true
     ): Flow<List<JournalEntryWithDetails>> {
-        val escapedQuery = filter.query.trim()
+        val rawQuery = filter.query.trim()
+        val escapedQuery = rawQuery
             .replace("\\", "\\\\")
             .replace("%", "\\%")
             .replace("_", "\\_")
@@ -107,15 +108,57 @@ class EntryRepository(
                 DateUtils.startOfCurrentMonthEpochDay() to DateUtils.endOfCurrentMonthEpochDay()
             }
         }
-        return dao.searchEntries(
-            query = escapedQuery,
-            typeName = filter.type?.name,
-            categoryId = filter.categoryId,
-            moodEmoji = filter.moodEmoji,
-            onlyWithReminder = filter.onlyWithReminder,
-            minEpochDay = minDay,
-            maxEpochDay = maxDay
-        )
+
+        val ftsQuery = buildSafeFtsPrefixQuery(rawQuery)
+        return if (ftsQuery != null) {
+            dao.searchEntriesFts(
+                ftsQuery = ftsQuery,
+                likeQuery = escapedQuery,
+                typeName = filter.type?.name,
+                categoryId = filter.categoryId,
+                moodEmoji = filter.moodEmoji,
+                onlyWithReminder = filter.onlyWithReminder,
+                minEpochDay = minDay,
+                maxEpochDay = maxDay
+            )
+        } else {
+            dao.searchEntries(
+                query = escapedQuery,
+                typeName = filter.type?.name,
+                categoryId = filter.categoryId,
+                moodEmoji = filter.moodEmoji,
+                onlyWithReminder = filter.onlyWithReminder,
+                minEpochDay = minDay,
+                maxEpochDay = maxDay
+            )
+        }
+    }
+
+    /**
+     * Deletes unreferenced image files older than [minAgeMs] from app-private filesDir/attachments
+     * so cancelled drafts or crash leftovers cannot leak storage indefinitely.
+     */
+    suspend fun clearOrphanedAttachments(minAgeMs: Long = 86_400_000L): Int {
+        val dir = java.io.File(context.filesDir, "attachments")
+        if (!dir.exists() || !dir.isDirectory) return 0
+        val referenced = dao.getAllAttachmentPaths().toSet()
+        val cutoff = System.currentTimeMillis() - minAgeMs
+        var deleted = 0
+        dir.listFiles()?.forEach { file ->
+            if (file.isFile && file.absolutePath !in referenced && file.lastModified() < cutoff) {
+                if (file.delete()) deleted++
+            }
+        }
+        return deleted
+    }
+
+    private fun buildSafeFtsPrefixQuery(raw: String): String? {
+        if (raw.length < 2) return null
+        // Use FTS4 only for pure letter/digit/space terms; fall back to escaped LIKE for symbols like 50% or A_B.
+        if (!raw.all { it.isLetterOrDigit() || it.isWhitespace() }) return null
+        val tokens = raw.split(Regex("\\s+")).filter { it.length >= 2 }
+        if (tokens.isEmpty()) return null
+        return tokens.joinToString(" ") { "$it*" }
     }
 
     suspend fun getEntryById(entryId: Long): JournalEntryWithDetails? = dao.getEntryById(entryId)

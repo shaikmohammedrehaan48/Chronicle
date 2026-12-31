@@ -39,3 +39,9 @@ bash gradlew testDebugUnitTest assembleDebug
 - **Accessibility:** maintain `48.dp` minimum touch targets, `>= 4.5:1` WCAG AA contrast across all 7 mood themes, merged TalkBack semantics, and `font_scale = 2.0` safe layouts.
 - **Strings:** put all user-facing copy and `contentDescription` labels in `app/src/main/res/values/strings.xml`.
 - **Pull requests:** branch from `main`, keep PRs focused, and note what you tested (emulator, physical device, font scale, light/dark themes).
+
+## Upgrading Bundled Fonts to Multi-Weight / Variable TTFs
+
+The 6 fonts in `app/src/main/res/font/` are currently single-weight Regular (`400`) static files (`fredoka.ttf` and `space_grotesk.ttf` are their Light cuts). To unlock true Medium/SemiBold/Bold glyph rendering, download the variable `.ttf` files from Google Fonts (SIL OFL 1.1) and replace:
+- `fredoka.ttf`, `inter.ttf`, `jetbrains_mono.ttf`, `lora.ttf`, `plus_jakarta_sans.ttf`, `space_grotesk.ttf`
+and update `MoodThemeTokens.kt` with `FontVariation.weight(...)` entries if desired.
