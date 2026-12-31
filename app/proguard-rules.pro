@@ -17,7 +17,7 @@
 -keep class net.zetetic.database.sqlcipher.** {
     native <methods>;
     <fields>;
-    <constructors>;
+    <init>(...);
 }
 -keep,includedescriptorclasses class net.zetetic.database.sqlcipher.** { *; }
 -keep,includedescriptorclasses interface net.zetetic.database.sqlcipher.** { *; }
