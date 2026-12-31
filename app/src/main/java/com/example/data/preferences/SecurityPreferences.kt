@@ -12,9 +12,11 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -85,7 +87,9 @@ class SecurityPreferences(
         require(pin.length == 4 && pin.all { it.isDigit() }) { "PIN must be 4 digits" }
         val algo = preferredPbkdf2Algo()
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val digest = hashPinWithAlgo(pin, salt, algo)
+        val digest = withContext(Dispatchers.Default) {
+            hashPinWithAlgo(pin, salt, algo)
+        }
         dataStore.edit { prefs ->
             prefs[Keys.PIN_SALT] = Base64.encodeToString(salt, Base64.NO_WRAP)
             prefs[Keys.PIN_HASH] = Base64.encodeToString(digest, Base64.NO_WRAP)
@@ -108,19 +112,27 @@ class SecurityPreferences(
         val salt = runCatching { Base64.decode(saltB64, Base64.NO_WRAP) }.getOrNull() ?: return false
         val expected = runCatching { Base64.decode(hashB64, Base64.NO_WRAP) }.getOrNull() ?: return false
 
-        val actual = hashPinWithAlgo(pin, salt, storedAlgo)
+        val actual = withContext(Dispatchers.Default) {
+            hashPinWithAlgo(pin, salt, storedAlgo)
+        }
         val matches = MessageDigest.isEqual(expected, actual)
 
         if (matches) {
             val targetAlgo = preferredPbkdf2Algo()
+            val upgradedPair = if (storedAlgo == ALGO_SHA256_LEGACY) {
+                val upgradedSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+                val upgradedHash = withContext(Dispatchers.Default) {
+                    hashPinWithAlgo(pin, upgradedSalt, targetAlgo)
+                }
+                upgradedSalt to upgradedHash
+            } else null
+
             dataStore.edit { mutable ->
                 mutable[Keys.FAILED_ATTEMPTS] = 0
                 mutable[Keys.LOCKOUT_UNTIL] = 0L
-                if (storedAlgo == ALGO_SHA256_LEGACY) {
-                    val upgradedSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-                    val upgradedHash = hashPinWithAlgo(pin, upgradedSalt, targetAlgo)
-                    mutable[Keys.PIN_SALT] = Base64.encodeToString(upgradedSalt, Base64.NO_WRAP)
-                    mutable[Keys.PIN_HASH] = Base64.encodeToString(upgradedHash, Base64.NO_WRAP)
+                if (upgradedPair != null) {
+                    mutable[Keys.PIN_SALT] = Base64.encodeToString(upgradedPair.first, Base64.NO_WRAP)
+                    mutable[Keys.PIN_HASH] = Base64.encodeToString(upgradedPair.second, Base64.NO_WRAP)
                     mutable[Keys.PIN_ALGO] = targetAlgo
                 }
             }

@@ -162,6 +162,20 @@ class ChronicleViewModel(
         total
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val monthMoneyTotals: StateFlow<Pair<Double, Double>> = combine(_visibleMonth, _retryTick) { key, _ -> key }
+        .flatMapLatest { key ->
+            val start = DateUtils.ymdToEpochDay(key.year, key.month1Based, 1)
+            val end = DateUtils.ymdToEpochDay(key.year, key.month1Based, DateUtils.daysInMonth(key.year, key.month1Based))
+            repository.observeMoneyTotalsForRange(start, end).catch { emit(0.0 to 0.0) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0 to 0.0)
+
+    val onThisDayEntries: StateFlow<List<JournalEntryWithDetails>> = _retryTick
+        .flatMapLatest {
+            repository.observeOnThisDayEntries(DateUtils.todayEpochDay()).catch { emit(emptyList()) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val selectedDayEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
         _selectedDay,
         _retryTick
@@ -195,42 +209,50 @@ class ChronicleViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val allFilteredTimelineEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
-        allEntries,
-        _timelineFilter
-    ) { entries, filter ->
-        entries.filter { item ->
-            val matchesType = filter.type == null || item.entry.type == filter.type
-            val matchesReminder = !filter.onlyReminders || item.entry.isReminderActive
-            matchesType && matchesReminder
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
     val filteredTimelineEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
-        allFilteredTimelineEntries,
-        _timelineLimit
-    ) { entries, limit ->
-        if (entries.size > limit) entries.take(limit) else entries
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        _timelineFilter,
+        _timelineLimit,
+        _retryTick
+    ) { filter, limit, _ -> filter to limit }
+        .flatMapLatest { (filter, limit) ->
+            repository.observeTimelineEntries(filter.type, filter.onlyReminders, limit)
+                .onEach {
+                    _isTimelineLoaded.value = true
+                    _loadError.value = null
+                }
+                .catch {
+                    _isTimelineLoaded.value = true
+                    _loadError.value = "Couldn't load timeline entries."
+                    emit(emptyList())
+                }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val timelineTotalCount: StateFlow<Int> = combine(_timelineFilter, _retryTick) { filter, _ -> filter }
+        .flatMapLatest { filter ->
+            repository.observeTimelineCount(filter.type, filter.onlyReminders).catch { emit(0) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val hasMoreTimelineEntries: StateFlow<Boolean> = combine(
-        allFilteredTimelineEntries,
+        timelineTotalCount,
         _timelineLimit
-    ) { entries, limit -> entries.size > limit }
+    ) { total, limit -> total > limit }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val timelineMoneySummary: StateFlow<Pair<Double, Double>?> = combine(
-        allFilteredTimelineEntries,
-        _timelineFilter
-    ) { entries, filter ->
-        if (filter.type == EntryType.MONEY) {
-            val received = entries.filter { it.entry.moneyDirection != MoneyDirection.SPENT }
-                .sumOf { it.entry.moneyAmount ?: 0.0 }
-            val spent = entries.filter { it.entry.moneyDirection == MoneyDirection.SPENT }
-                .sumOf { it.entry.moneyAmount ?: 0.0 }
-            received to spent
-        } else null
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+        _timelineFilter,
+        _retryTick
+    ) { filter, _ -> filter }
+        .flatMapLatest { filter ->
+            if (filter.type == EntryType.MONEY) {
+                repository.observeAllMoneyTotals().map<Pair<Double, Double>, Pair<Double, Double>?> { it }
+                    .catch { emit(null) }
+            } else {
+                kotlinx.coroutines.flow.flowOf(null)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val searchResults: StateFlow<List<JournalEntryWithDetails>> = combine(
         _searchFilter.debounce { filter -> if (filter.query.isBlank()) 0L else 120L },
@@ -584,6 +606,47 @@ class ChronicleViewModel(
                 withContext(Dispatchers.IO) { writeOutput(csv) }
             }.onSuccess { _snackbarMessage.emit(SnackbarNotice("CSV exported")) }
                 .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't export CSV.")) }
+            _isBackupBusy.value = false
+        }
+    }
+
+    fun exportZipBackup(openOutput: () -> java.io.OutputStream) {
+        if (_isBackupBusy.value) return
+        val prefs = appPreferences.value
+        _isBackupBusy.value = true
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    openOutput().use { out ->
+                        repository.exportZipBackup(out, prefs.themeId, prefs.weekStartsOnMonday, prefs.hapticsEnabled)
+                    }
+                }
+            }.onSuccess { _snackbarMessage.emit(SnackbarNotice("Full backup saved (with photos)")) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't export full backup.")) }
+            _isBackupBusy.value = false
+        }
+    }
+
+    fun importZipBackup(openInput: () -> java.io.InputStream) {
+        if (_isBackupBusy.value) return
+        _isBackupBusy.value = true
+        viewModelScope.launch {
+            runCatching {
+                val (summary, prefs) = withContext(Dispatchers.IO) {
+                    openInput().use { input -> repository.importZipBackup(input) }
+                }
+                prefs.themeId?.let { themePreferences.setThemeId(it) }
+                prefs.weekStartsOnMonday?.let { themePreferences.setWeekStartsOnMonday(it) }
+                prefs.hapticsEnabled?.let { themePreferences.setHapticsEnabled(it) }
+                summary
+            }.onSuccess { summary ->
+                val text = if (summary.skippedDuplicates > 0) {
+                    "Restored ${summary.importedEntries} (${summary.skippedDuplicates} skipped)"
+                } else {
+                    "Restored ${summary.importedEntries} ${if (summary.importedEntries == 1) "entry" else "entries"}"
+                }
+                _snackbarMessage.emit(SnackbarNotice(text))
+            }.onFailure { _snackbarMessage.emit(SnackbarNotice("Invalid or unreadable ZIP backup.")) }
             _isBackupBusy.value = false
         }
     }

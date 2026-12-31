@@ -76,7 +76,7 @@ import com.example.data.model.DefaultMoodOptions
 import com.example.data.model.EntryType
 import com.example.data.model.JournalEntryWithDetails
 import com.example.data.model.SearchFilterState
-import com.example.ui.components.NotionEntryRow
+import com.example.ui.components.ChronicleEntryRow
 import com.example.ui.theme.ChronicleTheme
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -434,7 +434,7 @@ fun SearchScreen(
                         contentType = { it.entry.type }
                     ) { item ->
                         Column(modifier = Modifier.animateItem()) {
-                            NotionEntryRow(
+                            ChronicleEntryRow(
                                 item = item,
                                 onClick = { onEditEntry(item) },
                                 onToggleChecklistItem = onToggleChecklistItem,

@@ -64,6 +64,8 @@ fun ThemesScreen(
     onToggleHaptics: (Boolean) -> Unit,
     onToggleHidePreview: (Boolean) -> Unit = {},
     onOpenPinSettings: () -> Unit,
+    onExportZip: (() -> java.io.OutputStream) -> Unit = {},
+    onImportZip: (() -> java.io.InputStream) -> Unit = {},
     onExportJson: ((String) -> Unit) -> Unit,
     onExportCsv: ((String) -> Unit) -> Unit,
     onImportJson: (() -> String) -> Unit,
@@ -107,6 +109,26 @@ fun ThemesScreen(
         }
     }
 
+    val exportZipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            onExportZip {
+                context.contentResolver.openOutputStream(uri) ?: error("Cannot open output stream")
+            }
+        }
+    }
+
+    val importZipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportZip {
+                context.contentResolver.openInputStream(uri) ?: error("Cannot read ZIP archive")
+            }
+        }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)
@@ -133,7 +155,7 @@ fun ThemesScreen(
             key = { it.id },
             contentType = { "theme_row" }
         ) { template ->
-            NotionThemeRow(
+            MoodThemeRow(
                 template = template,
                 isSelected = template == activeTemplate,
                 onClick = { onSelectTemplate(template) }
@@ -296,6 +318,43 @@ fun ThemesScreen(
             }
         }
 
+        item(key = "backup_export_zip") {
+            BackupActionRow(
+                icon = Icons.Outlined.CloudUpload,
+                title = stringResource(R.string.backup_export_zip_title),
+                subtitle = stringResource(R.string.backup_export_zip_subtitle),
+                testTag = "export_zip_button",
+                enabled = !isBackupBusy,
+                onClick = {
+                    val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
+                    exportZipLauncher.launch("chronicle-full-backup-$today.zip")
+                }
+            )
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 18.dp)
+            )
+        }
+
+        item(key = "backup_import_zip") {
+            BackupActionRow(
+                icon = Icons.Outlined.CloudDownload,
+                title = stringResource(R.string.backup_import_zip_title),
+                subtitle = stringResource(R.string.backup_import_zip_subtitle),
+                testTag = "import_zip_button",
+                enabled = !isBackupBusy,
+                onClick = {
+                    importZipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                }
+            )
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 18.dp)
+            )
+        }
+
         item(key = "backup_export_json") {
             BackupActionRow(
                 icon = Icons.Outlined.CloudUpload,
@@ -403,7 +462,7 @@ private fun BackupActionRow(
 }
 
 @Composable
-private fun NotionThemeRow(
+private fun MoodThemeRow(
     template: ThemeTemplate,
     isSelected: Boolean,
     onClick: () -> Unit

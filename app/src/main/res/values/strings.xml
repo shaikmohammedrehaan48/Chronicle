@@ -65,12 +65,17 @@
     <string name="app_lock_mismatch_pin">PINs did not match. Start again.</string>
     <string name="pref_hide_preview_title">Hide screen preview</string>
     <string name="pref_hide_preview_subtitle">Blur app contents in recent apps and block screenshots</string>
+    <string name="calendar_on_this_day">On this day</string>
     <string name="timeline_load_more">Show older entries</string>
     <string name="app_lock_disable_title">PIN lock options</string>
     <string name="app_lock_disable_message">Choose whether to change your PIN or turn off the lock.</string>
     <string name="app_lock_change_pin">Change PIN</string>
     <string name="app_lock_turn_off">Turn off</string>
     <string name="backup_title">Backup &amp; Data</string>
+    <string name="backup_export_zip_title">Export full ZIP backup</string>
+    <string name="backup_export_zip_subtitle">Save entries, tags, checklists, reminders, and photos</string>
+    <string name="backup_import_zip_title">Restore full ZIP backup</string>
+    <string name="backup_import_zip_subtitle">Restore entries and embedded photos without duplicates</string>
     <string name="backup_export_json_title">Export JSON backup</string>
     <string name="backup_export_json_subtitle">Save entries, tags, checklists &amp; reminders (photos stay on device)</string>
     <string name="backup_import_json_title">Restore from backup</string>

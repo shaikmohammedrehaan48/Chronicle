@@ -1,12 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -45,7 +49,7 @@ import com.example.data.model.EntryType
 import com.example.data.model.JournalEntryWithDetails
 import com.example.data.model.MoneyDirection
 import com.example.ui.TimelineFilterState
-import com.example.ui.components.NotionEntryRow
+import com.example.ui.components.ChronicleEntryRow
 import com.example.ui.theme.ChronicleTheme
 import com.example.util.DateUtils
 
@@ -274,9 +278,16 @@ fun TimelineScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(start = 16.dp, end = 10.dp, top = 16.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
                                 Text(
                                     text = DateUtils.fullDateLabel(epochDay),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -306,18 +317,34 @@ fun TimelineScreen(
                             contentType = { it.entry.type }
                         ) { item ->
                             Column(modifier = Modifier.animateItem()) {
-                                NotionEntryRow(
-                                    item = item,
-                                    onClick = { onEditEntry(item) },
-                                    onToggleChecklistItem = onToggleChecklistItem,
-                                    onToggleTaskComplete = onToggleTaskComplete,
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.padding(horizontal = 18.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min)
+                                ) {
+                                    // Subtle Chronicle journal date rail linking entries under the same day.
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(start = 19.dp)
+                                            .width(1.5.dp)
+                                            .fillMaxHeight()
+                                            .background(MaterialTheme.colorScheme.outlineVariant)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        ChronicleEntryRow(
+                                            item = item,
+                                            onClick = { onEditEntry(item) },
+                                            onToggleChecklistItem = onToggleChecklistItem,
+                                            onToggleTaskComplete = onToggleTaskComplete,
+                                            modifier = Modifier.padding(start = 4.dp, end = 12.dp)
+                                        )
+                                        HorizontalDivider(
+                                            thickness = 0.5.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            modifier = Modifier.padding(start = 12.dp, end = 18.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

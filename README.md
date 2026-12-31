@@ -73,13 +73,13 @@ Every template switches colors, corner geometry, border style, and bundled font 
 
 | Area | Highlights |
 | --- | --- |
-| **Calendar View** | Fixed 42-slot (`6×7`) swipeable month pager with entry-type glyphs, dual-ring active reminder badge, Monday/Sunday week start toggle, optional subtle haptics, Month/Year picker (`1950–2100`), tablet two-pane layout (`>= 600.dp` `NavigationRail`), and landscape display-cutout insets. |
-| **Timeline View** | Reverse-chronological log grouped by date with windowed paging (`100` entries per page + `Show older entries`), filter chips by entry type and active alerts, accurate full-dataset `In / Out` money totals, one-tap `Open day` jump back to Calendar. |
+| **Calendar View** | Fixed 42-slot (`6×7`) swipeable month pager with entry-type glyphs, dual-ring active reminder badge, real-data **On this day** throwback section, monthly entry & money summary footer, Monday/Sunday week start toggle, optional subtle haptics, Month/Year picker (`1950–2100`), tablet two-pane layout (`>= 600.dp` `NavigationRail`), and landscape display-cutout insets. |
+| **Timeline View** | Reverse-chronological log with a continuous journal **date rail**, true SQL `LIMIT` windowed paging (`100` entries per page + `Show older entries`), filter chips by entry type and active alerts, SQL `SUM` `In / Out` money totals, and one-tap `Open day` jump back to Calendar. |
 | **Instant Search** | Offline Room v4 **FTS4** prefix search over titles & bodies (plus escaped SQL wildcard fallback for `%`, `_`, `\`, and symbols), category/checklist/mood filters, bounded `This Week` / `This Month` calendar ranges, and keyboard `Search` action handling. |
 | **Entry Composer** | Same-window editor with spring slide transition, delayed IME focus (no mid-transition stutter), pinned validation banner, unsaved-changes discard guard, safe save-before-close error recovery, checklist editor, zero-permission Photo Picker copied to app-private storage (EXIF-rotated + 12 MB byte-sized `LruCache` + stale orphan cleanup), moods, custom color tags, and recurring reminders (`Once`, `Daily`, `Weekly`, `Monthly`). |
 | **Reminders** | `AlarmManager` exact-alarm scheduling with battery-friendly fallback, boot-completed rescheduling (`BootCompletedReceiver`), and automatic recurrence advancement preserving month-end days. |
-| **Privacy & PIN Lock** | Optional 4-digit PIN hashed with **PBKDF2** (`120,000` iterations, 16-byte random salt, transparent upgrade from legacy SHA-256), persistent exponential brute-force cooldown (`30s`–`5m` after 5 wrong guesses), 30-second background auto-relock, current-PIN verification before turning off, and optional **`FLAG_SECURE` ("Hide screen preview")** toggle to blur recent apps and block screenshots. |
-| **Backup & Export** | Schema v1/v2-compatible JSON export & duplicate-safe merge import (note: photos remain on device and are not embedded in JSON) plus CSV spreadsheet export with formula-injection neutralization (`=`, `+`, `-`, `@`). |
+| **Privacy & PIN Lock** | Optional 4-digit PIN hashed with **PBKDF2** (`120,000` iterations on `Dispatchers.Default`, 16-byte random salt, transparent upgrade from legacy SHA-256), persistent exponential brute-force cooldown (`30s`–`5m` after 5 wrong guesses), 30-second background auto-relock, current-PIN verification before turning off, and optional **`FLAG_SECURE` ("Hide screen preview")** toggle to blur recent apps and block screenshots. |
+| **Backup & Export** | **Full portable `.zip` backup/restore** (entries + embedded photos, Zip-Slip & size-bounded extraction), schema v1/v2-compatible JSON export & duplicate-safe merge import, plus CSV spreadsheet export with formula-injection neutralization (`=`, `+`, `-`, `@`). |
 | **Accessibility** | `48.dp` minimum touch targets, WCAG AA contrast across all 7 themes, merged TalkBack semantics on day cells, named tag color swatches with checkmarks, `Role.Checkbox`/`Role.RadioButton` semantics, `font_scale = 2.0`-safe flexible heights, and 12h/24h system time format. |
 
 ---
@@ -245,7 +245,7 @@ adb shell am start -n com.aistudio.chronicle.kqvzmt/com.example.MainActivity
 ## App Notes & Current Caveats
 
 - **Offline & privacy posture:** `android:allowBackup="false"`, with `chronicle.db`, `chronicle_prefs`, `chronicle_security`, and `attachments/` explicitly excluded in `backup_rules.xml` and `data_extraction_rules.xml`.
-- **Photos in JSON backups:** JSON exports record entry metadata, checklists, tags, reminders, and local attachment references; photo image files stay on device and are not embedded in JSON yet. If a restored entry references a missing image file, the composer displays *"Photo unavailable on this device"*.
+- **Photos in backups:** Use **Export full ZIP backup** / **Restore full ZIP backup** to carry Memory photos across devices safely (with Zip-Slip protection). JSON-only backups keep metadata and local attachment references without embedding image bytes.
 - **Exact alarm behavior:** Android 12+ allows users to revoke exact alarms in system settings. Chronicle automatically falls back to `setAndAllowWhileIdle` instead of crashing.
 - **Bundled fonts:** All 6 `.ttf` files currently bundled under `app/src/main/res/font/` are single-weight Regular (`400`) static fonts (`fredoka.ttf` and `space_grotesk.ttf` are their Light Regular cuts). Replacing them with variable or multi-weight TTFs will unlock native Medium/SemiBold/Bold glyph rendering.
 - **Testing status:** Unit & Robolectric tests live in `app/src/test/java/com/example/` and run automatically on every push in GitHub Actions.
@@ -254,7 +254,7 @@ adb shell am start -n com.aistudio.chronicle.kqvzmt/com.example.MainActivity
 
 ## Contributing
 
-Contributions, bug reports, and accessibility/font improvements are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, guidelines, and pull request tips.
+Contributions, bug reports, and accessibility/font improvements are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the GitHub issue/PR templates (plus weekly Dependabot updates).
 
 ---
 

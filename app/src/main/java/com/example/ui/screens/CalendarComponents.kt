@@ -345,7 +345,7 @@ internal fun DayAgendaHeader(
 }
 
 @Composable
-internal fun NotionEmptyPrompt(
+internal fun DayEmptyPrompt(
     selectedDay: Long,
     onAddNote: () -> Unit,
     onAddTask: () -> Unit,

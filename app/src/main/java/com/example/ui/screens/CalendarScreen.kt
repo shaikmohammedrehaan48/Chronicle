@@ -51,8 +51,9 @@ import com.example.data.model.DayGlyphSummary
 import com.example.data.model.EntryType
 import com.example.data.model.JournalEntryWithDetails
 import com.example.ui.MonthKey
+import com.example.ui.components.ChronicleEntryRow
 import com.example.ui.components.MonthYearPickerDialog
-import com.example.ui.components.NotionEntryRow
+import com.example.ui.theme.ChronicleTheme
 import com.example.util.DateUtils
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -68,6 +69,8 @@ fun CalendarScreen(
     weekStartsOnMonday: Boolean,
     hapticsEnabled: Boolean,
     monthEntryCount: Int,
+    monthMoneyTotals: Pair<Double, Double> = 0.0 to 0.0,
+    onThisDayEntries: List<JournalEntryWithDetails> = emptyList(),
     glyphSummaries: Map<Long, DayGlyphSummary>,
     selectedDayEntries: List<JournalEntryWithDetails>,
     isLoaded: Boolean = true,
@@ -266,10 +269,13 @@ fun CalendarScreen(
                     selectedDay = selectedDay,
                     entries = selectedDayEntries,
                     monthEntryCount = monthEntryCount,
+                    monthMoneyTotals = monthMoneyTotals,
+                    onThisDayEntries = if (selectedDay == today) onThisDayEntries else emptyList(),
                     isLoaded = isLoaded,
                     loadError = loadError,
                     onRetry = onRetry,
                     onQuickAdd = onQuickAdd,
+                    onSelectDay = onSelectDay,
                     onEditEntry = onEditEntry,
                     onToggleChecklistItem = onToggleChecklistItem,
                     onToggleTaskComplete = onToggleTaskComplete,
@@ -310,7 +316,7 @@ fun CalendarScreen(
                     !isLoaded -> Unit
                     selectedDayEntries.isEmpty() -> {
                         item(key = "empty_prompt") {
-                            NotionEmptyPrompt(
+                            DayEmptyPrompt(
                                 selectedDay = selectedDay,
                                 onAddNote = { onQuickAdd(EntryType.NOTE) },
                                 onAddTask = { onQuickAdd(EntryType.TASK) },
@@ -326,7 +332,7 @@ fun CalendarScreen(
                             contentType = { _, item -> item.entry.type }
                         ) { _, item ->
                             Column(modifier = Modifier.animateItem()) {
-                                NotionEntryRow(
+                                ChronicleEntryRow(
                                     item = item,
                                     onClick = { onEditEntry(item) },
                                     onToggleChecklistItem = onToggleChecklistItem,
@@ -342,14 +348,39 @@ fun CalendarScreen(
                         }
                     }
                 }
+                if (selectedDay == today && onThisDayEntries.isNotEmpty()) {
+                    item(key = "on_this_day_header") {
+                        Text(
+                            text = stringResource(R.string.calendar_on_this_day),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 4.dp)
+                        )
+                    }
+                    itemsIndexed(
+                        items = onThisDayEntries,
+                        key = { _, item -> "otd_${item.entry.id}" },
+                        contentType = { _, item -> item.entry.type }
+                    ) { _, item ->
+                        ChronicleEntryRow(
+                            item = item,
+                            onClick = { onEditEntry(item) },
+                            onToggleChecklistItem = onToggleChecklistItem,
+                            onToggleTaskComplete = onToggleTaskComplete,
+                            showDateBadge = true,
+                            onDateClick = { onSelectDay(item.entry.dateEpochDay) },
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                }
                 if (monthEntryCount > 0) {
                     item(key = "month_footer") {
-                        Text(
-                            text = "$monthEntryCount ${if (monthEntryCount == 1) "entry" else "entries"} this month",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)
-                        )
+                        MonthSummaryFooter(monthEntryCount, monthMoneyTotals)
                     }
                 }
             }
@@ -362,10 +393,13 @@ private fun DayAgendaPane(
     selectedDay: Long,
     entries: List<JournalEntryWithDetails>,
     monthEntryCount: Int,
+    monthMoneyTotals: Pair<Double, Double>,
+    onThisDayEntries: List<JournalEntryWithDetails>,
     isLoaded: Boolean,
     loadError: String?,
     onRetry: () -> Unit,
     onQuickAdd: (EntryType) -> Unit,
+    onSelectDay: (Long) -> Unit,
     onEditEntry: (JournalEntryWithDetails) -> Unit,
     onToggleChecklistItem: (Long, Boolean) -> Unit,
     onToggleTaskComplete: (Long, Boolean) -> Unit,
@@ -391,7 +425,7 @@ private fun DayAgendaPane(
             !isLoaded -> Unit
             entries.isEmpty() -> {
                 item(key = "pane_empty") {
-                    NotionEmptyPrompt(
+                    DayEmptyPrompt(
                         selectedDay = selectedDay,
                         onAddNote = { onQuickAdd(EntryType.NOTE) },
                         onAddTask = { onQuickAdd(EntryType.TASK) },
@@ -407,7 +441,7 @@ private fun DayAgendaPane(
                     contentType = { _, item -> item.entry.type }
                 ) { _, item ->
                     Column(modifier = Modifier.animateItem()) {
-                        NotionEntryRow(
+                        ChronicleEntryRow(
                             item = item,
                             onClick = { onEditEntry(item) },
                             onToggleChecklistItem = onToggleChecklistItem,
@@ -423,15 +457,70 @@ private fun DayAgendaPane(
                 }
             }
         }
-        if (monthEntryCount > 0) {
-            item(key = "month_footer") {
+        if (onThisDayEntries.isNotEmpty()) {
+            item(key = "pane_otd_header") {
                 Text(
-                    text = "$monthEntryCount ${if (monthEntryCount == 1) "entry" else "entries"} this month",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)
+                    text = stringResource(R.string.calendar_on_this_day),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 4.dp)
                 )
             }
+            itemsIndexed(
+                items = onThisDayEntries,
+                key = { _, item -> "pane_otd_${item.entry.id}" },
+                contentType = { _, item -> item.entry.type }
+            ) { _, item ->
+                ChronicleEntryRow(
+                    item = item,
+                    onClick = { onEditEntry(item) },
+                    onToggleChecklistItem = onToggleChecklistItem,
+                    onToggleTaskComplete = onToggleTaskComplete,
+                    showDateBadge = true,
+                    onDateClick = { onSelectDay(item.entry.dateEpochDay) },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+        }
+        if (monthEntryCount > 0) {
+            item(key = "month_footer") {
+                MonthSummaryFooter(monthEntryCount, monthMoneyTotals)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthSummaryFooter(
+    monthEntryCount: Int,
+    monthMoneyTotals: Pair<Double, Double>
+) {
+    val glyphs = ChronicleTheme.style.glyphs
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "$monthEntryCount ${if (monthEntryCount == 1) "entry" else "entries"} this month",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (monthMoneyTotals.first > 0.0) {
+            Text(
+                text = "+${DateUtils.formatCurrency(monthMoneyTotals.first)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = glyphs.moneyIn
+            )
+        }
+        if (monthMoneyTotals.second > 0.0) {
+            Text(
+                text = "−${DateUtils.formatCurrency(monthMoneyTotals.second)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = glyphs.moneyOut
+            )
         }
     }
 }

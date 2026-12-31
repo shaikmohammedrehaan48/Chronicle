@@ -3,7 +3,12 @@ package com.example.data.repository
 import android.content.Context
 import com.example.data.backup.BackupManager
 import com.example.data.backup.BackupPreferences
+import com.example.data.backup.BackupPayload
 import com.example.data.backup.ImportSummary
+import com.example.data.backup.ZipBackupManager
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import com.example.data.local.CategoryEntity
 import com.example.data.local.ChronicleDao
 import com.example.data.local.ChronicleDatabase
@@ -87,6 +92,49 @@ class EntryRepository(
         dao.observeEntriesForDay(epochDay)
 
     fun observeAllEntries(): Flow<List<JournalEntryWithDetails>> = dao.observeAllEntries()
+
+    fun observeTimelineEntries(
+        type: EntryType?,
+        onlyWithReminder: Boolean,
+        limit: Int
+    ): Flow<List<JournalEntryWithDetails>> =
+        dao.observeTimelineEntries(type?.name, onlyWithReminder, limit)
+
+    fun observeTimelineCount(type: EntryType?, onlyWithReminder: Boolean): Flow<Int> =
+        dao.observeTimelineCount(type?.name, onlyWithReminder)
+
+    fun observeAllMoneyTotals(): Flow<Pair<Double, Double>> =
+        dao.observeAllMoneyTotals().map { rows ->
+            var received = 0.0
+            var spent = 0.0
+            rows.forEach { row ->
+                if (row.direction == "SPENT") spent += row.total else received += row.total
+            }
+            received to spent
+        }
+
+    fun observeMoneyTotalsForRange(startDay: Long, endDay: Long): Flow<Pair<Double, Double>> =
+        dao.observeMoneyTotalsForRange(startDay, endDay).map { rows ->
+            var received = 0.0
+            var spent = 0.0
+            rows.forEach { row ->
+                if (row.direction == "SPENT") spent += row.total else received += row.total
+            }
+            received to spent
+        }
+
+    fun observeOnThisDayEntries(todayEpochDay: Long, lookbackYears: Int = 15): Flow<List<JournalEntryWithDetails>> {
+        val todayYmd = DateUtils.epochDayToYmd(todayEpochDay)
+        val pastDays = (1..lookbackYears).mapNotNull { delta ->
+            val year = todayYmd.year - delta
+            if (year < 1950) return@mapNotNull null
+            val maxDay = DateUtils.daysInMonth(year, todayYmd.month1Based)
+            if (todayYmd.day > maxDay) return@mapNotNull null
+            DateUtils.ymdToEpochDay(year, todayYmd.month1Based, todayYmd.day)
+        }
+        return if (pastDays.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else dao.observeEntriesForDays(pastDays)
+    }
 
     fun searchEntries(
         filter: SearchFilterState,
@@ -255,8 +303,34 @@ class EntryRepository(
         return BackupManager.exportCsv(dao.getAllEntriesOnce())
     }
 
-    suspend fun importJsonBackup(rawJson: String): Pair<ImportSummary, BackupPreferences> {
-        val payload = BackupManager.parseJson(rawJson)
+    suspend fun exportZipBackup(
+        outputStream: OutputStream,
+        themeId: String,
+        weekStartsOnMonday: Boolean,
+        hapticsEnabled: Boolean
+    ) {
+        val categories = dao.getAllCategoriesOnce()
+        val entries = dao.getAllEntriesOnce()
+        ZipBackupManager.exportZip(
+            outputStream = outputStream,
+            categories = categories,
+            entries = entries,
+            themeId = themeId,
+            weekStartsOnMonday = weekStartsOnMonday,
+            hapticsEnabled = hapticsEnabled
+        )
+    }
+
+    suspend fun importZipBackup(inputStream: InputStream): Pair<ImportSummary, BackupPreferences> {
+        val attachmentsDir = File(context.filesDir, "attachments")
+        val extracted = ZipBackupManager.extractZip(inputStream, attachmentsDir)
+        return importPayload(extracted.payload)
+    }
+
+    suspend fun importJsonBackup(rawJson: String): Pair<ImportSummary, BackupPreferences> =
+        importPayload(BackupManager.parseJson(rawJson))
+
+    private suspend fun importPayload(payload: BackupPayload): Pair<ImportSummary, BackupPreferences> {
         val existingCats = dao.getAllCategoriesOnce()
             .associateBy { it.name.lowercase() }
             .toMutableMap()

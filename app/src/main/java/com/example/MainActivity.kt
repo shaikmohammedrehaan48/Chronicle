@@ -555,6 +555,8 @@ private fun CalendarRoute(viewModel: ChronicleViewModel) {
     val prefs by viewModel.appPreferences.collectAsStateWithLifecycle()
     val glyphSummaries by viewModel.monthGlyphSummaries.collectAsStateWithLifecycle()
     val monthEntryCount by viewModel.monthEntryCount.collectAsStateWithLifecycle()
+    val monthMoneyTotals by viewModel.monthMoneyTotals.collectAsStateWithLifecycle()
+    val onThisDayEntries by viewModel.onThisDayEntries.collectAsStateWithLifecycle()
     val selectedDayEntries by viewModel.selectedDayEntries.collectAsStateWithLifecycle()
     val isLoaded by viewModel.isDayEntriesLoaded.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()
@@ -565,6 +567,8 @@ private fun CalendarRoute(viewModel: ChronicleViewModel) {
         weekStartsOnMonday = prefs.weekStartsOnMonday,
         hapticsEnabled = prefs.hapticsEnabled,
         monthEntryCount = monthEntryCount,
+        monthMoneyTotals = monthMoneyTotals,
+        onThisDayEntries = onThisDayEntries,
         glyphSummaries = glyphSummaries,
         selectedDayEntries = selectedDayEntries,
         isLoaded = isLoaded,
@@ -657,6 +661,8 @@ private fun ThemesRoute(
         onToggleHaptics = viewModel::setHapticsEnabled,
         onToggleHidePreview = viewModel::setHideScreenPreview,
         onOpenPinSettings = onOpenPinSettings,
+        onExportZip = viewModel::exportZipBackup,
+        onImportZip = viewModel::importZipBackup,
         onExportJson = viewModel::exportBackupJson,
         onExportCsv = viewModel::exportCsv,
         onImportJson = viewModel::importBackupJson

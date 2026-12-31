@@ -245,6 +245,45 @@ class ChronicleRepositoryTest {
     }
 
     @Test
+    fun `observeTimelineEntries enforces SQL limit and observeMoneyTotals sums accurately`() = runTest {
+        for (i in 1..5) {
+            repository.saveEntry(
+                entry = JournalEntryEntity(
+                    dateEpochDay = 20800L + i,
+                    type = EntryType.MONEY,
+                    title = "Log $i",
+                    moneyAmount = 10.0 * i,
+                    moneyDirection = if (i % 2 == 0) MoneyDirection.SPENT else MoneyDirection.RECEIVED
+                ),
+                checklistItems = emptyList()
+            )
+        }
+
+        val limited = repository.observeTimelineEntries(null, false, limit = 2).first()
+        assertEquals(2, limited.size)
+        assertEquals(5, repository.observeTimelineCount(null, false).first())
+
+        val (received, spent) = repository.observeAllMoneyTotals().first()
+        assertEquals(90.0, received, 0.001) // 10 + 30 + 50
+        assertEquals(60.0, spent, 0.001)    // 20 + 40
+    }
+
+    @Test
+    fun `observeOnThisDayEntries returns same month and day from prior years only`() = runTest {
+        val today = com.example.util.DateUtils.ymdToEpochDay(2026, 12, 31)
+        val lastYear = com.example.util.DateUtils.ymdToEpochDay(2025, 12, 31)
+        val otherDay = com.example.util.DateUtils.ymdToEpochDay(2025, 12, 30)
+
+        repository.saveEntry(JournalEntryEntity(dateEpochDay = today, type = EntryType.NOTE, title = "Today"), emptyList())
+        repository.saveEntry(JournalEntryEntity(dateEpochDay = lastYear, type = EntryType.MEMORY, title = "Last NYE"), emptyList())
+        repository.saveEntry(JournalEntryEntity(dateEpochDay = otherDay, type = EntryType.NOTE, title = "Wrong day"), emptyList())
+
+        val onThisDay = repository.observeOnThisDayEntries(today).first()
+        assertEquals(1, onThisDay.size)
+        assertEquals("Last NYE", onThisDay.single().entry.title)
+    }
+
+    @Test
     fun `MIGRATION_1_2 deduplicates case-insensitive categories and MIGRATION_2_3 adds v3 columns`() {
         val dbName = "migration_test_${System.nanoTime()}.db"
         val helper = FrameworkSQLiteOpenHelperFactory().create(

@@ -86,7 +86,7 @@ fun EntryType.glyphIcon(filled: Boolean = true): ImageVector = when (this) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NotionEntryRow(
+fun ChronicleEntryRow(
     item: JournalEntryWithDetails,
     onClick: () -> Unit,
     onToggleChecklistItem: (Long, Boolean) -> Unit,

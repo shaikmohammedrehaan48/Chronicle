@@ -18,6 +18,11 @@ data class MonthGlyphRow(
     val isCompleted: Boolean
 )
 
+data class MoneyTotalRow(
+    val direction: String?,
+    val total: Double
+)
+
 @Dao
 interface ChronicleDao {
 
@@ -49,6 +54,62 @@ interface ChronicleDao {
         """
     )
     fun observeAllEntries(): Flow<List<JournalEntryWithDetails>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM entries
+        WHERE (:typeName IS NULL OR type = :typeName)
+        AND (:onlyWithReminder = 0 OR isReminderActive = 1)
+        ORDER BY dateEpochDay DESC, createdAtMillis DESC
+        LIMIT :limit
+        """
+    )
+    fun observeTimelineEntries(
+        typeName: String?,
+        onlyWithReminder: Boolean,
+        limit: Int
+    ): Flow<List<JournalEntryWithDetails>>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM entries
+        WHERE (:typeName IS NULL OR type = :typeName)
+        AND (:onlyWithReminder = 0 OR isReminderActive = 1)
+        """
+    )
+    fun observeTimelineCount(typeName: String?, onlyWithReminder: Boolean): Flow<Int>
+
+    @Query(
+        """
+        SELECT moneyDirection AS direction, COALESCE(SUM(moneyAmount), 0.0) AS total
+        FROM entries
+        WHERE type = 'MONEY' AND moneyAmount IS NOT NULL
+        AND dateEpochDay BETWEEN :startDay AND :endDay
+        GROUP BY moneyDirection
+        """
+    )
+    fun observeMoneyTotalsForRange(startDay: Long, endDay: Long): Flow<List<MoneyTotalRow>>
+
+    @Query(
+        """
+        SELECT moneyDirection AS direction, COALESCE(SUM(moneyAmount), 0.0) AS total
+        FROM entries
+        WHERE type = 'MONEY' AND moneyAmount IS NOT NULL
+        GROUP BY moneyDirection
+        """
+    )
+    fun observeAllMoneyTotals(): Flow<List<MoneyTotalRow>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM entries
+        WHERE dateEpochDay IN (:epochDays)
+        ORDER BY dateEpochDay DESC, createdAtMillis DESC
+        """
+    )
+    fun observeEntriesForDays(epochDays: List<Long>): Flow<List<JournalEntryWithDetails>>
 
     @Transaction
     @Query("SELECT * FROM entries WHERE id = :entryId")
