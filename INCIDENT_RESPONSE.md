@@ -176,13 +176,13 @@ What broke, who was affected, and how users experienced it (no blame).
 
 ## 8. Known Open Verification Items
 
-- [ ] **Green CI run on latest commits** (`Build Chronicle APK`: R8 `assembleRelease`, unit/Robolectric tests, `lintDebug`, JaCoCo) — `UNVERIFIED`.
+- [x] **Green CI run on `v1.1.0`** (`Build Chronicle APK`: R8 `assembleRelease`, 54 unit/Robolectric/UI tests, `lintDebug`, JaCoCo `2785/7184` = `38.8%`) — verified in CI (`52986629536`, `52988044357`).
 - [ ] **Persistent release signing & Play App Signing** (`RELEASE_KEYSTORE_BASE64` + passwords in GitHub Secrets) — `GAP`.
-- [ ] **CodeQL (`security-extended`) workflow execution** — `UNVERIFIED`.
-- [ ] **`gitleaks` CI secret scan execution** — `UNVERIFIED` until CI runs.
-- [ ] **JaCoCo code coverage report** — `UNVERIFIED` until CI runs.
+- [x] **CodeQL (`security-extended`) workflow execution** — passed in CI (`52986629650`, `52988007848`).
+- [x] **`gitleaks` CI secret scan execution** — passed in CI (`52986629593`, `52988006729`).
+- [x] **JaCoCo code coverage report** — generated in CI (`38.8%` line coverage on `v1.1.0`).
 - [ ] **Baseline Profile compilation & cold-start benchmark** (`profileinstaller:1.4.1` + `baseline-prof.txt`) — `UNVERIFIED`.
-- [ ] **Physical-device signed-build export/import & SQLCipher migration rehearsal** — `UNVERIFIED`.
+- [ ] **Physical-device signed-build export/import, encrypted ZIP round-trip, biometrics, app-icon switching & SQLCipher migration rehearsal** — `UNVERIFIED`.
 - [ ] **Physical-device UX & accessibility pass** (TalkBack, `2.0x` font-scale, tablet/foldable/split-screen, API 34–37 predictive back, `FLAG_SECURE`, `LocalCrashLog` copy flow, dark/OLED visual check) — `UNVERIFIED`.
 - [ ] **Active Play Console staged rollout & Android Vitals monitoring** — `GAP`.
 - [ ] **Live crash dashboard** (none; offline `LocalCrashLog` only) — `GAP` (accepted tradeoff).

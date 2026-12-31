@@ -39,7 +39,7 @@ Never lose your upload keystore — Android rejects in-place updates if the sign
 - **Phone & tablet screenshots:** Capture **real device screenshots** of Calendar, Timeline, Composer, Search, and Themes and place them in `docs/screenshots/` before submission (Play requires at least 2 phone screenshots, `16:9` or `9:16`).
 
 ## 4. Quality, Security & Device Matrix Before 100% Rollout
-1. Confirm **green CI** on `Build Chronicle APK` (`assembleRelease`, 46 unit/Robolectric tests, `lintDebug`) and **`CodeQL SAST`** workflow.
+1. Confirm **green CI** on `Build Chronicle APK` (`assembleRelease`, 54 unit/Robolectric/UI tests, `lintDebug`), **`CodeQL SAST`**, and **`Gitleaks Secret Scan`** workflows.
 2. Commit Room's generated schema file `app/schemas/com.example.data.local.ChronicleDatabase/4.json`.
 3. Once the first `lintDebug` report is clean, flip `abortOnError = true` in `app/build.gradle.kts`.
 4. Run instrumented E2E test (`./gradlew connectedDebugAndroidTest`) on at least:

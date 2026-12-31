@@ -37,13 +37,19 @@ Chronicle has **zero `INTERNET` permission**, no accounts, no cloud sync, no ads
 ## Features
 
 - **4 anchored entry types:** Notes, Tasks (single or checklist), Memories (with local encrypted photos), and Money logs (**In / Out** with locale currency).
-- **Calendar view:** fixed 42-slot (`6×7`) swipeable month pager, entry-type glyphs, active reminder ring, **On this day** throwback section, monthly money summary, Monday/Sunday toggle, and two-pane tablet layout (`>= 700.dp`).
+- **Calendar view:** fixed 42-slot (`6×7`) swipeable month pager, entry-type glyphs, active reminder ring, **On this day** throwback section, interactive monthly summary dots & popups (total entries, green dot + Money In count, red dot + Money Out count, `📸` + Memories count, `○` + Tasks count — tap any badge to list matching dates and jump straight to entries), Monday/Sunday toggle, and two-pane tablet layout (`>= 700.dp`).
 - **Timeline view:** continuous vertical date rail, SQL-paged feed (`100` entries per page + `Show older entries`), type/alert filter chips, and full SQL money totals.
 - **Instant offline search:** Room v4 **FTS4** prefix matching with escaped wildcard fallback (`%`, `_`, `\`), category/mood/reminder filters, and bounded week/month ranges.
 - **Reminders:** `AlarmManager` exact-alarm scheduling with `setAndAllowWhileIdle` fallback, `BOOT_COMPLETED` rescheduling, and `Once` / `Daily` / `Weekly` / `Monthly` recurrence.
-- **7 mood themes:** WCAG AA (`>= 4.5:1`) contrast across light and dark palettes (`Gen Z Pop`, `Office Minimal`, `Cozy Paper`, `Midnight Focus`, `Soft Sage`, `Retro Synth`, `Sky Minimal`) with optional **Match system dark mode**.
+- **7 mood themes & 5 app icons:** WCAG AA (`>= 4.5:1`) contrast across light and dark palettes (`Gen Z Pop`, `Office Minimal`, `Cozy Paper`, `Midnight Focus`, `Soft Sage`, `Retro Synth`, `Sky Minimal`), optional **Match system dark mode**, zero-flash cold-launch theme cache, redesigned geometric **"C" + moment dot** monogram logo, and 5 switchable launcher icons (`Ember`, `Obsidian`, `Violet`, `Botanical`, `Mono`).
 - **Accessible & responsive:** `48.dp` touch targets, TalkBack roles/merged semantics, `fontScale`-safe heights, `680–720.dp` wide-screen reading width caps, `NavigationRail` at `>= 600.dp`, and day/night cold-launch backgrounds.
-- **Portable backups:** full `.zip` (entries + embedded photos), schema v1/v2 JSON, and formula-safe CSV exports.
+- **Portable backups:** full `.zip` (entries + embedded photos, **optional passphrase encryption** via `AES-256-GCM`), schema v1/v2 JSON, and formula-safe CSV exports.
+
+## App Icons
+
+<p align="center">
+  <img src="docs/assets/app-icon.svg" alt="Chronicle 5 switchable launcher icons: Ember, Obsidian, Violet, Botanical, Mono" width="100%" />
+</p>
 
 ## Screenshots
 
@@ -60,7 +66,7 @@ Chronicle has **zero `INTERNET` permission**, no accounts, no cloud sync, no ads
 ## Security & Privacy
 
 - **Encrypted DB & photos at rest:** `chronicle.db` uses **SQLCipher 4.10.0 (AES-256)** with a random per-device passphrase wrapped by **Android Keystore (AES-256-GCM)**; attached photos are encrypted in memory before disk write as `attachments/*.enc`.
-- **PIN lock:** salted `PBKDF2WithHmacSHA256` (`120,000` rounds, API 24–25 SHA-1 fallback), constant-time compare, exponential cooldown (`30s`–`5m` after 5 wrong guesses), and 30-second background relock.
+- **PIN & biometric lock:** salted `PBKDF2WithHmacSHA256` (`120,000` rounds, API 24–25 SHA-1 fallback), constant-time compare, exponential cooldown (`30s`–`5m` after 5 wrong guesses), 30-second background relock, and optional fingerprint/face unlock (`androidx.biometric:biometric:1.1.0`) with `"Use PIN"` fallback.
 - **App-switcher privacy:** optional **Hide screen preview** toggle (`FLAG_SECURE`).
 - **Cloud backup disabled:** `android:allowBackup="false"`, `android:usesCleartextTraffic="false"`, and full exclusions in `backup_rules.xml` & `data_extraction_rules.xml`.
 - **Safe exports/imports:** Zip-Slip canonical-path checks, entry/byte budgets (`2,000` entries, `32 MB` JSON, `20 MB` photo, `500 MB` total), attachment path confinement, CSV formula neutralization, and redacted offline `LocalCrashLog` copied with `EXTRA_IS_SENSITIVE` on API 33+.
@@ -83,7 +89,7 @@ Chronicle has **zero `INTERNET` permission**, no accounts, no cloud sync, no ads
 
 | Format | What is included | Encrypted inside file? |
 | :--- | :--- | :---: |
-| **Full ZIP backup** | Entries, tags, checklists, reminders, prefs **+ photos** | No (decrypted on export for portability; re-encrypted on import) |
+| **Full ZIP backup** | Entries, tags, checklists, reminders, prefs **+ photos** | Optional (`CHRNZIP1`: `PBKDF2WithHmacSHA256` + `AES-256-GCM`; plain `.zip` still supported) |
 | **JSON backup (v1/v2)** | Entries, tags, checklists, reminders, prefs (no image bytes) | No |
 | **CSV spreadsheet** | Flat table for Excel/Sheets (formulas neutralized) | No |
 
@@ -97,6 +103,7 @@ Chronicle has **zero `INTERNET` permission**, no accounts, no cloud sync, no ads
 | `SCHEDULE_EXACT_ALARM` | Optional exact-time alarms (falls back cleanly when revoked). |
 | `RECEIVE_BOOT_COMPLETED` | Reschedule pending reminders after device reboot. |
 | `VIBRATE` | Subtle vibration on reminder notifications. |
+| `USE_BIOMETRIC` | Optional fingerprint/face unlock alongside your 4-digit PIN (merged by `androidx.biometric`). |
 
 **Explicitly absent:** `INTERNET`, `CAMERA`, `RECORD_AUDIO`, `ACCESS_*_LOCATION`, `READ_CONTACTS`, `READ_MEDIA_IMAGES`, and broad storage permissions (photos use Android's zero-permission Photo Picker).
 
@@ -118,11 +125,10 @@ See [USER_MANUAL.md](USER_MANUAL.md) for end-user usage and [CONTRIBUTING.md](CO
 
 ## Roadmap
 
-- Configure persistent upload keystore + Google Play launch (`1.0.0`)
-- Capture real device screenshots & verify SQLCipher migration on hardware
-- Optional passphrase-encrypted `.zip` exports
+- Configure persistent upload keystore + Google Play launch
+- Capture real device screenshots & verify `v1.1.0` controls (icon switching, biometrics, encrypted `.zip` round-trip, SQLCipher migration) on hardware
 - Variable Google Fonts TTF upgrade (native Medium/SemiBold/Bold weights)
-- Macrobenchmark-generated Baseline Profile & optional biometric unlock
+- Macrobenchmark-generated Baseline Profile
 
 ## FAQ
 
@@ -142,4 +148,4 @@ Chronicle source code is licensed under the [MIT License](LICENSE). Copyright ©
 
 ## Credits
 
-Built with Kotlin, Jetpack Compose, Material 3, Room, SQLCipher (`net.zetetic:sqlcipher-android`), WorkManager, DataStore, and `androidx.profileinstaller`. Bundled SIL OFL 1.1 fonts (Fredoka, Inter, JetBrains Mono, Lora, Plus Jakarta Sans, Space Grotesk) are credited in [NOTICE](NOTICE).
+Built with Kotlin, Jetpack Compose, Material 3, Room, SQLCipher (`net.zetetic:sqlcipher-android`), WorkManager, DataStore, `androidx.biometric`, and `androidx.profileinstaller`. Bundled SIL OFL 1.1 fonts (Fredoka, Inter, JetBrains Mono, Lora, Plus Jakarta Sans, Space Grotesk) are credited in [NOTICE](NOTICE).

@@ -1,37 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 210" width="640" height="210" role="img" aria-label="Chronicle adaptive launcher icon and Material You monochrome variant">
-  <rect width="640" height="210" rx="20" fill="#FBF5EB" stroke="#E5DAC8" stroke-width="1"/>
-
-  <!-- Color Adaptive Icon (Squircle preview) -->
-  <g transform="translate(88, 28)">
-    <rect width="120" height="120" rx="28" fill="#212733"/>
-    <g transform="translate(6, 6) scale(1.0)">
-      <path fill="#9E482A" d="M37,24 H43 A3,3 0 0 1 46,27 V36 H34 V27 A3,3 0 0 1 37,24 Z M65,24 H71 A3,3 0 0 1 74,27 V36 H62 V27 A3,3 0 0 1 65,24 Z"/>
-      <path fill="#FBF5EB" d="M34,30 H74 A8,8 0 0 1 82,38 V70 A8,8 0 0 1 74,78 H34 A8,8 0 0 1 26,70 V38 A8,8 0 0 1 34,30 Z"/>
-      <path fill="#B85D3B" d="M34,30 H74 A8,8 0 0 1 82,38 V43 H26 V38 A8,8 0 0 1 34,30 Z"/>
-      <path fill="#FBF5EB" d="M38,34 A2,2 0 1 0 42,34 A2,2 0 1 0 38,34 Z M66,34 A2,2 0 1 0 70,34 A2,2 0 1 0 66,34 Z"/>
-      <path fill="#9E482A" d="M82,66 L70,78 H74 A8,8 0 0 0 82,70 Z"/>
-      <path fill="#EDE2D5" d="M70,78 V70 A4,4 0 0 1 74,66 H82 Z"/>
-      <path fill="#CBBBA5" d="M35,51 H56 V54 H35 Z M35,59 H65 V62 H35 Z M35,67 H54 V70 H35 Z"/>
-      <path fill="#9E482A" d="M62,43 H71 V56 L66.5,52 L62,56 Z"/>
-    </g>
-    <text x="60" y="148" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Adaptive Icon</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 190" width="740" height="190" role="img" aria-label="Chronicle 5 switchable launcher icons: Ember, Obsidian, Violet, Botanical, Mono">
+  <rect width="740" height="190" rx="20" fill="#FBF5EB" stroke="#E5DAC8" stroke-width="1"/>
+  <g transform="translate(42, 28)">
+    <rect width="108" height="108" rx="26" fill="#1F1916"/>
+    <path fill="none" stroke="#3A2E27" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
+    <path fill="none" stroke="#FBF5EB" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
+    <circle cx="71.0" cy="54.0" r="5.6" fill="#D96B43"/>
+    <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Ember</text>
   </g>
-
-  <!-- Monochrome Themed Icon (Light wallpaper preview) -->
-  <g transform="translate(260, 28)">
-    <rect width="120" height="120" rx="28" fill="#F6DFD3"/>
-    <g transform="translate(6, 6) scale(1.0)">
-      <path fill="#4A1F10" fill-rule="evenodd" d="M37,24 H43 A3,3 0 0 1 46,27 V30 H62 V27 A3,3 0 0 1 65,24 H71 A3,3 0 0 1 74,27 V30 H74 A8,8 0 0 1 82,38 V66 L70,78 H34 A8,8 0 0 1 26,70 V38 A8,8 0 0 1 34,30 H34 V27 A3,3 0 0 1 37,24 Z M32,43 V70 A2,2 0 0 0 34,72 H68 V66 A4,4 0 0 1 72,62 H76 V43 H71 V55 L66.5,51 L62,55 V43 Z M35,51 H56 V54 H35 Z M35,59 H60 V62 H35 Z M35,66 H52 V69 H35 Z"/>
-    </g>
-    <text x="60" y="148" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Themed (Light)</text>
+  <g transform="translate(178, 28)">
+    <rect width="108" height="108" rx="26" fill="#0A0D12"/>
+    <path fill="none" stroke="#1E2630" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
+    <path fill="none" stroke="#F2F5F7" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
+    <circle cx="71.0" cy="54.0" r="5.6" fill="#3DD6C6"/>
+    <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Obsidian</text>
   </g>
-
-  <!-- Monochrome Themed Icon (Dark wallpaper preview) -->
-  <g transform="translate(432, 28)">
-    <rect width="120" height="120" rx="28" fill="#1B2027"/>
-    <g transform="translate(6, 6) scale(1.0)">
-      <path fill="#9EF5EC" fill-rule="evenodd" d="M37,24 H43 A3,3 0 0 1 46,27 V30 H62 V27 A3,3 0 0 1 65,24 H71 A3,3 0 0 1 74,27 V30 H74 A8,8 0 0 1 82,38 V66 L70,78 H34 A8,8 0 0 1 26,70 V38 A8,8 0 0 1 34,30 H34 V27 A3,3 0 0 1 37,24 Z M32,43 V70 A2,2 0 0 0 34,72 H68 V66 A4,4 0 0 1 72,62 H76 V43 H71 V55 L66.5,51 L62,55 V43 Z M35,51 H56 V54 H35 Z M35,59 H60 V62 H35 Z M35,66 H52 V69 H35 Z"/>
-    </g>
-    <text x="60" y="148" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Themed (Dark)</text>
+  <g transform="translate(314, 28)">
+    <rect width="108" height="108" rx="26" fill="#24113E"/>
+    <path fill="none" stroke="#3E2068" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
+    <path fill="none" stroke="#FAF6FF" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
+    <circle cx="71.0" cy="54.0" r="5.6" fill="#FF5C9A"/>
+    <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Violet</text>
+  </g>
+  <g transform="translate(450, 28)">
+    <rect width="108" height="108" rx="26" fill="#152820"/>
+    <path fill="none" stroke="#274538" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
+    <path fill="none" stroke="#F1F6F0" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
+    <circle cx="71.0" cy="54.0" r="5.6" fill="#6FD096"/>
+    <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Botanical</text>
+  </g>
+  <g transform="translate(586, 28)">
+    <rect width="108" height="108" rx="26" fill="#FAFAFA" stroke="#D4D4D8" stroke-width="1"/>
+    <path fill="none" stroke="#E4E4E7" stroke-width="1.6" stroke-linecap="round" d="M65.11,79.61 A29.00,29.00 0 1 1 65.11,28.39"/>
+    <path fill="none" stroke="#111111" stroke-width="9.0" stroke-linecap="round" d="M65.74,68.75 A20.50,20.50 0 1 1 65.74,39.25"/>
+    <circle cx="71.0" cy="54.0" r="5.6" fill="#525252"/>
+    <text x="54" y="136" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#2B211C">Mono</text>
   </g>
 </svg>
