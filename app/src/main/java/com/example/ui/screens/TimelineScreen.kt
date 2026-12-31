@@ -207,26 +207,6 @@ fun TimelineScreen(
                             Text(stringResource(R.string.action_retry))
                         }
                     }
-
-                    if (hasMoreEntries) {
-                        item(key = "tl_load_more") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                TextButton(
-                                    onClick = onLoadMore,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("timeline_load_more_button")
-                                ) {
-                                    Text(stringResource(R.string.timeline_load_more))
-                                }
-                            }
-                        }
-                    }
                 }
             }
             !isLoaded -> Box(modifier = Modifier.fillMaxSize())
