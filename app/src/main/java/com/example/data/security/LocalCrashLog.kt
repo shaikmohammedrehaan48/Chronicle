@@ -73,11 +73,11 @@ object LocalCrashLog {
     }
 
     internal fun sanitize(raw: String, filesDirPath: String? = null): String {
-        var out = raw
+        var out = APP_FILES_PATH_REGEX.replace(raw, "<filesDir>/<redacted>")
         if (!filesDirPath.isNullOrBlank()) {
-            out = out.replace(filesDirPath, "<filesDir>")
+            val dynamicFilesRegex = Regex(Regex.escape(filesDirPath) + """(?:/[^\s'",;)\]]*)?""")
+            out = dynamicFilesRegex.replace(out, "<filesDir>/<redacted>")
         }
-        out = APP_FILES_PATH_REGEX.replace(out, "<filesDir>/<redacted>")
         out = SQL_INSERT_VALUES_REGEX.replace(out, "INSERT ... VALUES (<redacted>)")
         out = SQL_SELECT_WHERE_REGEX.replace(out) { match ->
             "SELECT ... FROM <redacted>"
