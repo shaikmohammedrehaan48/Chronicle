@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Single-color monochrome calendar journal silhouette -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M37,24 H43 A3,3 0 0 1 46,27 V30 H62 V27 A3,3 0 0 1 65,24 H71 A3,3 0 0 1 74,27 V30 H74 A8,8 0 0 1 82,38 V66 L70,78 H34 A8,8 0 0 1 26,70 V38 A8,8 0 0 1 34,30 H34 V27 A3,3 0 0 1 37,24 Z M32,43 V70 A2,2 0 0 0 34,72 H68 V66 A4,4 0 0 1 72,62 H76 V43 H71 V55 L66.5,51 L62,55 V43 Z M35,51 H56 V54 H35 Z M35,59 H60 V62 H35 Z M35,66 H52 V69 H35 Z" />
+</vector>

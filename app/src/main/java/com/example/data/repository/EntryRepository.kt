@@ -1,0 +1,302 @@
+package com.example.data.repository
+
+import android.content.Context
+import com.example.data.backup.BackupManager
+import com.example.data.backup.BackupPreferences
+import com.example.data.backup.ImportSummary
+import com.example.data.local.CategoryEntity
+import com.example.data.local.ChronicleDao
+import com.example.data.local.ChronicleDatabase
+import com.example.data.local.JournalEntryEntity
+import com.example.data.media.AttachmentStore
+import com.example.data.model.DateRangeFilter
+import com.example.data.model.DayGlyphSummary
+import com.example.data.model.EntryType
+import com.example.data.model.JournalEntryWithDetails
+import com.example.data.model.SearchFilterState
+import com.example.reminder.ReminderScheduler
+import com.example.util.DateUtils
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+class EntryRepository(
+    private val context: Context,
+    private val dao: ChronicleDao
+) {
+    private val seedMutex = Mutex()
+
+    fun observeCategories(): Flow<List<CategoryEntity>> = dao.observeCategories()
+
+    suspend fun ensureDefaultCategories() {
+        seedMutex.withLock {
+            dao.removeDuplicateBuiltInCategories()
+            val existingNames = dao.getAllCategoriesOnce().map { it.name.lowercase() }.toSet()
+            val missing = ChronicleDatabase.DEFAULT_CATEGORIES.filter {
+                it.name.lowercase() !in existingNames
+            }
+            if (missing.isNotEmpty()) {
+                dao.insertCategories(missing)
+            }
+        }
+    }
+
+    suspend fun cleanupExpiredReminders() {
+        dao.deactivateExpiredReminders(System.currentTimeMillis())
+    }
+
+    fun observeGlyphSummariesForRange(
+        startDay: Long,
+        endDay: Long
+    ): Flow<Map<Long, DayGlyphSummary>> = dao.observeMonthGlyphRows(startDay, endDay).map { rows ->
+        val now = System.currentTimeMillis()
+        rows.groupBy { it.dateEpochDay }.mapValues { (day, dayRows) ->
+            val typeSet = HashSet<EntryType>(4)
+            var hasReminder = false
+            var hasIncompleteTask = false
+
+            for (row in dayRows) {
+                typeSet.add(row.type)
+                if (row.isReminderActive && (row.reminderAtMillis == null || row.reminderAtMillis >= now)) {
+                    hasReminder = true
+                }
+                if (row.type == EntryType.TASK && !row.isCompleted) {
+                    hasIncompleteTask = true
+                }
+            }
+
+            val orderedTypes = buildList(4) {
+                if (EntryType.NOTE in typeSet) add(EntryType.NOTE)
+                if (EntryType.TASK in typeSet) add(EntryType.TASK)
+                if (EntryType.MEMORY in typeSet) add(EntryType.MEMORY)
+                if (EntryType.MONEY in typeSet) add(EntryType.MONEY)
+            }
+
+            DayGlyphSummary(
+                epochDay = day,
+                typesPresent = orderedTypes,
+                totalCount = dayRows.size,
+                hasActiveReminder = hasReminder,
+                hasIncompleteTask = hasIncompleteTask
+            )
+        }
+    }
+
+    fun observeEntriesForDay(epochDay: Long): Flow<List<JournalEntryWithDetails>> =
+        dao.observeEntriesForDay(epochDay)
+
+    fun observeAllEntries(): Flow<List<JournalEntryWithDetails>> = dao.observeAllEntries()
+
+    fun searchEntries(
+        filter: SearchFilterState,
+        weekStartsOnMonday: Boolean = true
+    ): Flow<List<JournalEntryWithDetails>> {
+        val escapedQuery = filter.query.trim()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+
+        val (minDay, maxDay) = when (filter.dateRange) {
+            DateRangeFilter.ALL -> null to null
+            DateRangeFilter.THIS_WEEK -> {
+                val start = DateUtils.startOfCurrentWeekEpochDay(weekStartsOnMonday)
+                start to (start + 6L)
+            }
+            DateRangeFilter.THIS_MONTH -> {
+                DateUtils.startOfCurrentMonthEpochDay() to DateUtils.endOfCurrentMonthEpochDay()
+            }
+        }
+        return dao.searchEntries(
+            query = escapedQuery,
+            typeName = filter.type?.name,
+            categoryId = filter.categoryId,
+            moodEmoji = filter.moodEmoji,
+            onlyWithReminder = filter.onlyWithReminder,
+            minEpochDay = minDay,
+            maxEpochDay = maxDay
+        )
+    }
+
+    suspend fun getEntryById(entryId: Long): JournalEntryWithDetails? = dao.getEntryById(entryId)
+
+    suspend fun saveEntry(
+        entry: JournalEntryEntity,
+        checklistItems: List<Pair<String, Boolean>>,
+        preserveTimestamps: Boolean = false
+    ): Long {
+        val now = System.currentTimeMillis()
+        val toSave = entry.copy(
+            createdAtMillis = if (preserveTimestamps || entry.id != 0L) entry.createdAtMillis else now,
+            updatedAtMillis = if (preserveTimestamps) entry.updatedAtMillis else now
+        )
+        val previousAttachment = if (entry.id != 0L) {
+            dao.getEntryEntityById(entry.id)?.attachmentPath
+        } else null
+        val savedId = dao.upsertEntryWithChecklist(toSave, checklistItems)
+        if (!previousAttachment.isNullOrBlank() && previousAttachment != entry.attachmentPath) {
+            AttachmentStore.deleteFileQuietly(previousAttachment)
+        }
+        val finalEntry = toSave.copy(id = savedId)
+        if (finalEntry.isReminderActive && finalEntry.reminderAtMillis != null &&
+            finalEntry.reminderAtMillis > now
+        ) {
+            ReminderScheduler.schedule(context, finalEntry)
+        } else {
+            ReminderScheduler.cancel(context, savedId)
+        }
+        return savedId
+    }
+
+    suspend fun restoreEntry(details: JournalEntryWithDetails): Long {
+        val checklistPairs = details.sortedChecklist.map { it.text to it.isDone }
+        return saveEntry(
+            entry = details.entry.copy(id = 0L),
+            checklistItems = checklistPairs,
+            preserveTimestamps = true
+        )
+    }
+
+    suspend fun deleteEntry(entryId: Long): JournalEntryWithDetails? {
+        val snapshot = dao.getEntryById(entryId)
+        ReminderScheduler.cancel(context, entryId)
+        dao.deleteEntryById(entryId)
+        return snapshot
+    }
+
+    suspend fun toggleChecklistItem(itemId: Long, isDone: Boolean) {
+        dao.setChecklistItemDone(itemId, isDone)
+    }
+
+    suspend fun toggleEntryCompleted(entryId: Long, isCompleted: Boolean) {
+        dao.setEntryCompleted(entryId, isCompleted, System.currentTimeMillis())
+    }
+
+    suspend fun clearReminder(entryId: Long) {
+        ReminderScheduler.cancel(context, entryId)
+        dao.deactivateReminder(entryId, System.currentTimeMillis())
+    }
+
+    suspend fun addCategory(name: String, colorHex: Long): Long {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return -1L
+        val existing = dao.findCategoryByNameIgnoreCase(cleanName)
+        if (existing != null) return existing.id
+        val insertedId = dao.insertCategory(
+            CategoryEntity(name = cleanName, colorHex = colorHex, isBuiltIn = false)
+        )
+        return if (insertedId > 0L) {
+            insertedId
+        } else {
+            dao.findCategoryByNameIgnoreCase(cleanName)?.id ?: -1L
+        }
+    }
+
+    suspend fun exportJsonBackup(
+        themeId: String,
+        weekStartsOnMonday: Boolean,
+        hapticsEnabled: Boolean
+    ): String {
+        val categories = dao.getAllCategoriesOnce()
+        val entries = dao.getAllEntriesOnce()
+        return BackupManager.exportJson(
+            categories = categories,
+            entries = entries,
+            themeId = themeId,
+            weekStartsOnMonday = weekStartsOnMonday,
+            hapticsEnabled = hapticsEnabled
+        )
+    }
+
+    suspend fun exportCsv(): String {
+        return BackupManager.exportCsv(dao.getAllEntriesOnce())
+    }
+
+    suspend fun importJsonBackup(rawJson: String): Pair<ImportSummary, BackupPreferences> {
+        val payload = BackupManager.parseJson(rawJson)
+        val existingCats = dao.getAllCategoriesOnce()
+            .associateBy { it.name.lowercase() }
+            .toMutableMap()
+
+        var importedCats = 0
+        payload.categories.forEach { cat ->
+            val key = cat.name.lowercase()
+            if (key !in existingCats) {
+                val id = addCategory(cat.name, cat.colorHex)
+                if (id > 0L) {
+                    existingCats[key] = CategoryEntity(
+                        id = id,
+                        name = cat.name,
+                        colorHex = cat.colorHex,
+                        isBuiltIn = cat.isBuiltIn
+                    )
+                    importedCats++
+                }
+            }
+        }
+
+        val existingKeys = dao.getAllEntriesOnce().map { item ->
+            entryFingerprint(
+                item.entry.dateEpochDay,
+                item.entry.type,
+                item.entry.title,
+                item.entry.createdAtMillis
+            )
+        }.toMutableSet()
+
+        val now = System.currentTimeMillis()
+        var importedEntries = 0
+        var skipped = 0
+
+        payload.entries.forEach { entry ->
+            val fp = entryFingerprint(entry.dateEpochDay, entry.type, entry.title, entry.createdAtMillis)
+            if (fp in existingKeys) {
+                skipped++
+                return@forEach
+            }
+            val categoryId = entry.categoryName?.lowercase()?.let { existingCats[it]?.id }
+            val futureReminder = entry.isReminderActive &&
+                entry.reminderAtMillis != null &&
+                entry.reminderAtMillis > now
+
+            val entity = JournalEntryEntity(
+                id = 0L,
+                dateEpochDay = entry.dateEpochDay,
+                type = entry.type,
+                title = entry.title,
+                body = entry.body,
+                moneyAmount = entry.moneyAmount,
+                moneyDirection = entry.moneyDirection,
+                moodEmoji = entry.moodEmoji,
+                categoryId = categoryId,
+                isCompleted = entry.isCompleted,
+                reminderAtMillis = entry.reminderAtMillis,
+                isReminderActive = futureReminder,
+                recurrence = entry.recurrence,
+                attachmentPath = entry.attachmentPath,
+                createdAtMillis = entry.createdAtMillis,
+                updatedAtMillis = entry.updatedAtMillis
+            )
+            saveEntry(
+                entry = entity,
+                checklistItems = entry.checklist.map { it.text to it.isDone },
+                preserveTimestamps = true
+            )
+            existingKeys.add(fp)
+            importedEntries++
+        }
+
+        return ImportSummary(
+            importedEntries = importedEntries,
+            skippedDuplicates = skipped,
+            importedCategories = importedCats
+        ) to payload.preferences
+    }
+
+    private fun entryFingerprint(
+        dateEpochDay: Long,
+        type: EntryType,
+        title: String,
+        createdAtMillis: Long
+    ): String = "$dateEpochDay|${type.name}|$title|$createdAtMillis"
+}

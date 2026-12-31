@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Calendar journal binding rings -->
+    <path
+        android:fillColor="#9E482A"
+        android:pathData="M37,24 H43 A3,3 0 0 1 46,27 V36 H34 V27 A3,3 0 0 1 37,24 Z M65,24 H71 A3,3 0 0 1 74,27 V36 H62 V27 A3,3 0 0 1 65,24 Z" />
+    <!-- Paper calendar journal card (no sparkle) -->
+    <path
+        android:fillColor="#FBF5EB"
+        android:pathData="M34,30 H74 A8,8 0 0 1 82,38 V70 A8,8 0 0 1 74,78 H34 A8,8 0 0 1 26,70 V38 A8,8 0 0 1 34,30 Z" />
+    <!-- Terracotta calendar header bar -->
+    <path
+        android:fillColor="#B85D3B"
+        android:pathData="M34,30 H74 A8,8 0 0 1 82,38 V43 H26 V38 A8,8 0 0 1 34,30 Z" />
+    <!-- Binding ring eyelets -->
+    <path
+        android:fillColor="#FBF5EB"
+        android:pathData="M38,34 A2,2 0 1 0 42,34 A2,2 0 1 0 38,34 Z M66,34 A2,2 0 1 0 70,34 A2,2 0 1 0 66,34 Z" />
+    <!-- Folded corner accent -->
+    <path
+        android:fillColor="#9E482A"
+        android:pathData="M82,66 L70,78 H74 A8,8 0 0 0 82,70 Z" />
+    <path
+        android:fillColor="#EDE2D5"
+        android:pathData="M70,78 V70 A4,4 0 0 1 74,66 H82 Z" />
+    <!-- Small ruled journal lines safely inside card bounds -->
+    <path
+        android:fillColor="#CBBBA5"
+        android:pathData="M35,51 H56 V54 H35 Z M35,59 H65 V62 H35 Z M35,67 H54 V70 H35 Z" />
+    <!-- Ribbon bookmark hanging from top right -->
+    <path
+        android:fillColor="#9E482A"
+        android:pathData="M62,43 H71 V56 L66.5,52 L62,56 Z" />
+</vector>

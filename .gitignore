@@ -1,0 +1,64 @@
+# Build outputs & caches
+*.iml
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Local machine & IDE files
+local.properties
+/local.properties
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Secrets, keys, signing & Firebase credentials
+.env
+.env.*
+!.env.example
+secrets.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+debug.keystore
+debug.keystore.base64
+my-upload-key.jks
+google-services.json
+firebase-applet-config.json
+service-account*.json
+
+# Local databases, backups & user data dumps
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+chronicle-backup-*.json
+chronicle-entries-*.csv
+
+# Diagnostics, reports & preview caches
+*.hprof
+*.log
+lint-results*.html
+lint-results*.xml
+coverage/
+.android-preview/
+app/schemas/
+
+# Local AI / design tooling state
+.aistudio/
+.unslop-anything/
+implementation_plan.md

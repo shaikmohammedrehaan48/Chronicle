@@ -1,0 +1,6 @@
+{
+  "name": "Chronicle",
+  "description": "Offline-first calendar journal for notes, task checklists, memories, money logs, instant search, reminders, and seven curated mood templates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

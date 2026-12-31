@@ -1,0 +1,51 @@
+package com.example.data.preferences
+
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.chronicleDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "chronicle_prefs"
+)
+
+@Immutable
+data class AppPreferences(
+    val themeId: String = "COZY_PAPER",
+    val weekStartsOnMonday: Boolean = true,
+    val hapticsEnabled: Boolean = true
+)
+
+class ThemePreferences(private val context: Context) {
+    private object Keys {
+        val THEME_ID = stringPreferencesKey("theme_template_id")
+        val WEEK_STARTS_MONDAY = booleanPreferencesKey("week_starts_monday")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+    }
+
+    val preferences: Flow<AppPreferences> = context.chronicleDataStore.data.map { prefs ->
+        AppPreferences(
+            themeId = prefs[Keys.THEME_ID] ?: "COZY_PAPER",
+            weekStartsOnMonday = prefs[Keys.WEEK_STARTS_MONDAY] ?: true,
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true
+        )
+    }
+
+    suspend fun setThemeId(themeId: String) {
+        context.chronicleDataStore.edit { it[Keys.THEME_ID] = themeId }
+    }
+
+    suspend fun setWeekStartsOnMonday(monday: Boolean) {
+        context.chronicleDataStore.edit { it[Keys.WEEK_STARTS_MONDAY] = monday }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.chronicleDataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+}
