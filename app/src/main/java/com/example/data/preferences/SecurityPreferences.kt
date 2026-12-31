@@ -34,6 +34,7 @@ private val Context.chronicleSecurityDataStore: DataStore<Preferences> by prefer
 @Immutable
 data class SecurityState(
     val isPinEnabled: Boolean = false,
+    val isBiometricEnabled: Boolean = false,
     val failedAttempts: Int = 0,
     val lockoutUntilMillis: Long = 0L
 )
@@ -45,6 +46,7 @@ class SecurityPreferences(
 ) {
     private object Keys {
         val PIN_ENABLED = booleanPreferencesKey("pin_lock_enabled")
+        val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_unlock_enabled")
         val PIN_SALT = stringPreferencesKey("pin_salt_b64")
         val PIN_HASH = stringPreferencesKey("pin_hash_b64")
         val PIN_ALGO = stringPreferencesKey("pin_hash_algo")
@@ -78,9 +80,16 @@ class SecurityPreferences(
             !prefs[Keys.PIN_HASH].isNullOrBlank()
         SecurityState(
             isPinEnabled = enabled,
+            isBiometricEnabled = enabled && prefs[Keys.BIOMETRIC_ENABLED] == true,
             failedAttempts = prefs[Keys.FAILED_ATTEMPTS] ?: 0,
             lockoutUntilMillis = prefs[Keys.LOCKOUT_UNTIL] ?: 0L
         )
+    }
+
+    suspend fun setBiometricEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.BIOMETRIC_ENABLED] = enabled
+        }
     }
 
     suspend fun setPin(pin: String) {
@@ -154,6 +163,7 @@ class SecurityPreferences(
             prefs.remove(Keys.PIN_HASH)
             prefs.remove(Keys.PIN_ALGO)
             prefs[Keys.PIN_ENABLED] = false
+            prefs[Keys.BIOMETRIC_ENABLED] = false
             prefs[Keys.FAILED_ATTEMPTS] = 0
             prefs[Keys.LOCKOUT_UNTIL] = 0L
         }

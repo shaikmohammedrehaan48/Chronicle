@@ -2,10 +2,14 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,14 +17,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,20 +50,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.R
 import com.example.data.model.DayGlyphSummary
 import com.example.data.model.EntryType
 import com.example.data.model.JournalEntryWithDetails
+import com.example.data.model.MoneyDirection
 import com.example.ui.MonthKey
 import com.example.ui.components.ChronicleEntryRow
 import com.example.ui.components.MonthYearPickerDialog
@@ -61,6 +80,23 @@ import kotlinx.coroutines.launch
 private const val TOTAL_PAGER_MONTHS = 2400
 private const val CENTER_PAGE = 1200
 
+private enum class MonthSummaryCategory {
+    ALL,
+    MONEY_IN,
+    MONEY_OUT,
+    MEMORIES,
+    TASKS
+}
+
+private data class MonthSummaryBreakdown(
+    val totalCount: Int,
+    val allEntries: List<JournalEntryWithDetails>,
+    val moneyInEntries: List<JournalEntryWithDetails>,
+    val moneyOutEntries: List<JournalEntryWithDetails>,
+    val memoryEntries: List<JournalEntryWithDetails>,
+    val taskEntries: List<JournalEntryWithDetails>
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CalendarScreen(
@@ -69,7 +105,7 @@ fun CalendarScreen(
     weekStartsOnMonday: Boolean,
     hapticsEnabled: Boolean,
     monthEntryCount: Int,
-    monthMoneyTotals: Pair<Double, Double> = 0.0 to 0.0,
+    visibleMonthEntries: List<JournalEntryWithDetails> = emptyList(),
     onThisDayEntries: List<JournalEntryWithDetails> = emptyList(),
     glyphSummaries: Map<Long, DayGlyphSummary>,
     selectedDayEntries: List<JournalEntryWithDetails>,
@@ -99,6 +135,26 @@ fun CalendarScreen(
     val todayYmd = remember(today) { DateUtils.epochDayToYmd(today) }
     val anchorMonth = remember { MonthKey(todayYmd.year, todayYmd.month1Based) }
     var showMonthYearPicker by remember { mutableStateOf(false) }
+    var activeSummaryCategory by remember { mutableStateOf<MonthSummaryCategory?>(null) }
+
+    val summaryBreakdown = remember(visibleMonthEntries, monthEntryCount) {
+        val moneyIn = visibleMonthEntries.filter {
+            it.entry.type == EntryType.MONEY && it.entry.moneyDirection != MoneyDirection.SPENT
+        }
+        val moneyOut = visibleMonthEntries.filter {
+            it.entry.type == EntryType.MONEY && it.entry.moneyDirection == MoneyDirection.SPENT
+        }
+        val memories = visibleMonthEntries.filter { it.entry.type == EntryType.MEMORY }
+        val tasks = visibleMonthEntries.filter { it.entry.type == EntryType.TASK }
+        MonthSummaryBreakdown(
+            totalCount = if (visibleMonthEntries.isNotEmpty()) visibleMonthEntries.size else monthEntryCount,
+            allEntries = visibleMonthEntries,
+            moneyInEntries = moneyIn,
+            moneyOutEntries = moneyOut,
+            memoryEntries = memories,
+            taskEntries = tasks
+        )
+    }
 
     fun monthForPage(page: Int): MonthKey {
         val delta = page - CENTER_PAGE
@@ -157,6 +213,31 @@ fun CalendarScreen(
                 scope.launch { pagerState.scrollToPage(targetPage) }
             },
             onDismiss = { showMonthYearPicker = false }
+        )
+    }
+
+    val summaryDialogCategory = activeSummaryCategory
+    if (summaryDialogCategory != null) {
+        val monthLabel = remember(visibleMonth) {
+            DateUtils.monthYearLabel(visibleMonth.year, visibleMonth.month1Based)
+        }
+        val itemsForCategory = when (summaryDialogCategory) {
+            MonthSummaryCategory.ALL -> summaryBreakdown.allEntries
+            MonthSummaryCategory.MONEY_IN -> summaryBreakdown.moneyInEntries
+            MonthSummaryCategory.MONEY_OUT -> summaryBreakdown.moneyOutEntries
+            MonthSummaryCategory.MEMORIES -> summaryBreakdown.memoryEntries
+            MonthSummaryCategory.TASKS -> summaryBreakdown.taskEntries
+        }
+        MonthSummaryPopupDialog(
+            category = summaryDialogCategory,
+            monthLabel = monthLabel,
+            entries = itemsForCategory,
+            onDismiss = { activeSummaryCategory = null },
+            onSelectEntry = { item ->
+                activeSummaryCategory = null
+                onSelectDay(item.entry.dateEpochDay)
+                onEditEntry(item)
+            }
         )
     }
 
@@ -279,8 +360,8 @@ fun CalendarScreen(
                 DayAgendaPane(
                     selectedDay = selectedDay,
                     entries = selectedDayEntries,
-                    monthEntryCount = monthEntryCount,
-                    monthMoneyTotals = monthMoneyTotals,
+                    summaryBreakdown = summaryBreakdown,
+                    onOpenSummaryCategory = { activeSummaryCategory = it },
                     onThisDayEntries = if (selectedDay == today) onThisDayEntries else emptyList(),
                     isLoaded = isLoaded,
                     loadError = loadError,
@@ -391,9 +472,12 @@ fun CalendarScreen(
                         }
                     }
                 }
-                if (monthEntryCount > 0) {
+                if (summaryBreakdown.totalCount > 0) {
                     item(key = "month_footer") {
-                        MonthSummaryFooter(monthEntryCount, monthMoneyTotals)
+                        MonthSummaryFooter(
+                            breakdown = summaryBreakdown,
+                            onCategoryClick = { activeSummaryCategory = it }
+                        )
                     }
                 }
             }
@@ -405,8 +489,8 @@ fun CalendarScreen(
 private fun DayAgendaPane(
     selectedDay: Long,
     entries: List<JournalEntryWithDetails>,
-    monthEntryCount: Int,
-    monthMoneyTotals: Pair<Double, Double>,
+    summaryBreakdown: MonthSummaryBreakdown,
+    onOpenSummaryCategory: (MonthSummaryCategory) -> Unit,
     onThisDayEntries: List<JournalEntryWithDetails>,
     isLoaded: Boolean,
     loadError: String?,
@@ -502,51 +586,304 @@ private fun DayAgendaPane(
                 }
             }
         }
-        if (monthEntryCount > 0) {
+        if (summaryBreakdown.totalCount > 0) {
             item(key = "month_footer") {
-                MonthSummaryFooter(monthEntryCount, monthMoneyTotals)
+                MonthSummaryFooter(
+                    breakdown = summaryBreakdown,
+                    onCategoryClick = onOpenSummaryCategory
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MonthSummaryFooter(
+    breakdown: MonthSummaryBreakdown,
+    onCategoryClick: (MonthSummaryCategory) -> Unit
+) {
+    val glyphs = ChronicleTheme.style.glyphs
+    val allCd = stringResource(R.string.calendar_summary_cd_all, breakdown.totalCount)
+    val inCd = stringResource(R.string.calendar_summary_cd_money_in, breakdown.moneyInEntries.size)
+    val outCd = stringResource(R.string.calendar_summary_cd_money_out, breakdown.moneyOutEntries.size)
+    val memCd = stringResource(R.string.calendar_summary_cd_memories, breakdown.memoryEntries.size)
+    val taskCd = stringResource(R.string.calendar_summary_cd_tasks, breakdown.taskEntries.size)
+
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        SummaryBadgeButton(
+            contentDesc = allCd,
+            testTag = "month_summary_all",
+            onClick = { onCategoryClick(MonthSummaryCategory.ALL) }
+        ) {
+            Text(
+                text = stringResource(
+                    if (breakdown.totalCount == 1) R.string.calendar_month_summary_one
+                    else R.string.calendar_month_summary_many,
+                    breakdown.totalCount
+                ),
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (breakdown.moneyInEntries.isNotEmpty()) {
+            SummaryBadgeButton(
+                contentDesc = inCd,
+                testTag = "month_summary_money_in",
+                onClick = { onCategoryClick(MonthSummaryCategory.MONEY_IN) }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(glyphs.moneyIn)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "${breakdown.moneyInEntries.size}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = glyphs.moneyIn
+                )
+            }
+        }
+
+        if (breakdown.moneyOutEntries.isNotEmpty()) {
+            SummaryBadgeButton(
+                contentDesc = outCd,
+                testTag = "month_summary_money_out",
+                onClick = { onCategoryClick(MonthSummaryCategory.MONEY_OUT) }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(glyphs.moneyOut)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "${breakdown.moneyOutEntries.size}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = glyphs.moneyOut
+                )
+            }
+        }
+
+        if (breakdown.memoryEntries.isNotEmpty()) {
+            SummaryBadgeButton(
+                contentDesc = memCd,
+                testTag = "month_summary_memories",
+                onClick = { onCategoryClick(MonthSummaryCategory.MEMORIES) }
+            ) {
+                Text(
+                    text = "📸",
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = "${breakdown.memoryEntries.size}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = glyphs.memory
+                )
+            }
+        }
+
+        if (breakdown.taskEntries.isNotEmpty()) {
+            SummaryBadgeButton(
+                contentDesc = taskCd,
+                testTag = "month_summary_tasks",
+                onClick = { onCategoryClick(MonthSummaryCategory.TASKS) }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .border(1.5.dp, glyphs.task, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "${breakdown.taskEntries.size}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = glyphs.task
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MonthSummaryFooter(
-    monthEntryCount: Int,
-    monthMoneyTotals: Pair<Double, Double>
+private fun SummaryBadgeButton(
+    contentDesc: String,
+    testTag: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
 ) {
-    val glyphs = ChronicleTheme.style.glyphs
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = contentDesc
+            }
+            .padding(horizontal = 6.dp)
+            .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = stringResource(
-                if (monthEntryCount == 1) R.string.calendar_month_summary_one
-                else R.string.calendar_month_summary_many,
-                monthEntryCount
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (monthMoneyTotals.first > 0.0) {
-            Text(
-                text = "+${DateUtils.formatCurrency(monthMoneyTotals.first)}",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = glyphs.moneyIn
-            )
-        }
-        if (monthMoneyTotals.second > 0.0) {
-            Text(
-                text = "−${DateUtils.formatCurrency(monthMoneyTotals.second)}",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = glyphs.moneyOut
-            )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(
+                    width = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(999.dp)
+                )
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            content()
         }
     }
+}
+
+@Composable
+private fun MonthSummaryPopupDialog(
+    category: MonthSummaryCategory,
+    monthLabel: String,
+    entries: List<JournalEntryWithDetails>,
+    onDismiss: () -> Unit,
+    onSelectEntry: (JournalEntryWithDetails) -> Unit
+) {
+    val glyphs = ChronicleTheme.style.glyphs
+    val titleRes = when (category) {
+        MonthSummaryCategory.ALL -> R.string.calendar_summary_all_title
+        MonthSummaryCategory.MONEY_IN -> R.string.calendar_summary_money_in_title
+        MonthSummaryCategory.MONEY_OUT -> R.string.calendar_summary_money_out_title
+        MonthSummaryCategory.MEMORIES -> R.string.calendar_summary_memories_title
+        MonthSummaryCategory.TASKS -> R.string.calendar_summary_tasks_title
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("month_summary_dialog"),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                when (category) {
+                    MonthSummaryCategory.MONEY_IN -> Box(
+                        modifier = Modifier.size(10.dp).clip(CircleShape).background(glyphs.moneyIn)
+                    )
+                    MonthSummaryCategory.MONEY_OUT -> Box(
+                        modifier = Modifier.size(10.dp).clip(CircleShape).background(glyphs.moneyOut)
+                    )
+                    MonthSummaryCategory.MEMORIES -> Text(text = "📸", style = MaterialTheme.typography.titleMedium)
+                    MonthSummaryCategory.TASKS -> Box(
+                        modifier = Modifier.size(10.dp).clip(CircleShape).border(1.6.dp, glyphs.task, CircleShape)
+                    )
+                    MonthSummaryCategory.ALL -> Unit
+                }
+                Text(
+                    text = "${stringResource(titleRes)} (${entries.size})",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Column {
+                Text(
+                    text = monthLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                ) {
+                    items(items = entries, key = { it.entry.id }) { item ->
+                        val entry = item.entry
+                        val dateText = remember(entry.dateEpochDay) { DateUtils.shortMonthDay(entry.dateEpochDay) }
+                        val rowAccent = when (entry.type) {
+                            EntryType.MONEY -> if (entry.moneyDirection == MoneyDirection.SPENT) glyphs.moneyOut else glyphs.moneyIn
+                            EntryType.MEMORY -> glyphs.memory
+                            EntryType.TASK -> glyphs.task
+                            EntryType.NOTE -> glyphs.note
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onSelectEntry(item) }
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
+                                .testTag("summary_popup_entry_${entry.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = dateText,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.width(56.dp)
+                            )
+                            if (entry.type == EntryType.TASK) {
+                                Icon(
+                                    imageVector = if (item.allTasksCompleted) Icons.Rounded.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                    contentDescription = null,
+                                    tint = rowAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = entry.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (entry.type == EntryType.MONEY && entry.moneyAmount != null) {
+                                val sign = if (entry.moneyDirection == MoneyDirection.SPENT) "−" else "+"
+                                Text(
+                                    text = "$sign${DateUtils.formatCurrency(entry.moneyAmount)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = rowAccent
+                                )
+                            } else if (category == MonthSummaryCategory.ALL) {
+                                Text(
+                                    text = entry.type.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = rowAccent
+                                )
+                            }
+                        }
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        }
+    )
 }
 
 @Composable

@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.data.backup.BackupManager
 import com.example.data.backup.BackupPreferences
 import com.example.data.backup.BackupPayload
+import com.example.data.backup.EncryptedZipEnvelope
 import com.example.data.backup.ImportSummary
 import com.example.data.backup.ZipBackupManager
 import java.io.File
@@ -90,6 +91,9 @@ class EntryRepository(
 
     fun observeEntriesForDay(epochDay: Long): Flow<List<JournalEntryWithDetails>> =
         dao.observeEntriesForDay(epochDay)
+
+    fun observeEntriesForRange(startDay: Long, endDay: Long): Flow<List<JournalEntryWithDetails>> =
+        dao.observeEntriesForRange(startDay, endDay)
 
     fun observeAllEntries(): Flow<List<JournalEntryWithDetails>> = dao.observeAllEntries()
 
@@ -319,6 +323,43 @@ class EntryRepository(
             weekStartsOnMonday = weekStartsOnMonday,
             hapticsEnabled = hapticsEnabled
         )
+    }
+
+    suspend fun exportEncryptedZipBackup(
+        outputStream: OutputStream,
+        passphrase: String,
+        themeId: String,
+        weekStartsOnMonday: Boolean,
+        hapticsEnabled: Boolean
+    ) {
+        val tempZip = File.createTempFile("chronicle_export_", ".zip", context.cacheDir)
+        try {
+            tempZip.outputStream().use { out ->
+                exportZipBackup(out, themeId, weekStartsOnMonday, hapticsEnabled)
+            }
+            tempZip.inputStream().use { plainIn ->
+                EncryptedZipEnvelope.encryptStream(plainIn, outputStream, passphrase)
+            }
+        } finally {
+            runCatching { tempZip.delete() }
+        }
+    }
+
+    suspend fun importEncryptedZipBackup(
+        inputStream: InputStream,
+        passphrase: String
+    ): Pair<ImportSummary, BackupPreferences> {
+        val tempZip = File.createTempFile("chronicle_import_", ".zip", context.cacheDir)
+        try {
+            tempZip.outputStream().use { plainOut ->
+                EncryptedZipEnvelope.decryptStream(inputStream, plainOut, passphrase)
+            }
+            return tempZip.inputStream().use { zipIn ->
+                importZipBackup(zipIn)
+            }
+        } finally {
+            runCatching { tempZip.delete() }
+        }
     }
 
     suspend fun importZipBackup(inputStream: InputStream): Pair<ImportSummary, BackupPreferences> {

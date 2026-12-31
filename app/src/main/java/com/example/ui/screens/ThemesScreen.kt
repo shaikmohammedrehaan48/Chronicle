@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,17 +42,24 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,36 +71,56 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.backup.EncryptedZipEnvelope
 import com.example.data.preferences.AppPreferences
 import com.example.data.security.LocalCrashLog
+import com.example.ui.components.ChronicleLogoMark
 import com.example.ui.theme.MoodThemeRegistry
 import com.example.ui.theme.ThemeTemplate
+import com.example.util.AppIconOption
 import com.example.util.DateUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.net.Uri
 
 @Composable
 fun ThemesScreen(
     activeTemplate: ThemeTemplate,
     preferences: AppPreferences,
     isPinEnabled: Boolean,
+    isBiometricEnabled: Boolean = false,
+    canUseBiometrics: Boolean = false,
     isBackupBusy: Boolean = false,
     onSelectTemplate: (ThemeTemplate) -> Unit,
+    onSelectAppIcon: (AppIconOption) -> Unit = {},
     onToggleFollowSystemTheme: (Boolean) -> Unit = {},
     onToggleMondayStart: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onToggleHidePreview: (Boolean) -> Unit = {},
+    onToggleBiometric: (Boolean) -> Unit = {},
     onOpenPinSettings: () -> Unit,
     onExportZip: (() -> java.io.OutputStream) -> Unit = {},
+    onExportEncryptedZip: (String, () -> java.io.OutputStream) -> Unit = { _, _ -> },
     onImportZip: (() -> java.io.InputStream) -> Unit = {},
+    onImportEncryptedZip: (String, () -> java.io.InputStream) -> Unit = { _, _ -> },
     onExportJson: ((String) -> Unit) -> Unit,
     onExportCsv: ((String) -> Unit) -> Unit,
     onImportJson: (() -> String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var hasCrashLog by remember { mutableStateOf(LocalCrashLog.hasCrashReport(context)) }
+    var showExportZipDialog by remember { mutableStateOf(false) }
+    var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
+    var pendingEncryptedImportUri by remember { mutableStateOf<Uri?>(null) }
+    val selectedIconOption = remember(preferences.appIconId) { AppIconOption.fromId(preferences.appIconId) }
 
     val exportJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -133,9 +161,16 @@ fun ThemesScreen(
     val exportZipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
+        val passphrase = pendingExportPassphrase
+        pendingExportPassphrase = null
         if (uri != null) {
-            onExportZip {
+            val openOut = {
                 context.contentResolver.openOutputStream(uri) ?: error("Cannot open output stream")
+            }
+            if (!passphrase.isNullOrEmpty()) {
+                onExportEncryptedZip(passphrase, openOut)
+            } else {
+                onExportZip(openOut)
             }
         }
     }
@@ -144,10 +179,54 @@ fun ThemesScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            onImportZip {
-                context.contentResolver.openInputStream(uri) ?: error("Cannot read ZIP archive")
+            scope.launch {
+                val isEncrypted = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            EncryptedZipEnvelope.isEncryptedStream(stream)
+                        } ?: false
+                    }.getOrDefault(false)
+                }
+                if (isEncrypted) {
+                    pendingEncryptedImportUri = uri
+                } else {
+                    onImportZip {
+                        context.contentResolver.openInputStream(uri) ?: error("Cannot read ZIP archive")
+                    }
+                }
             }
         }
+    }
+
+    if (showExportZipDialog) {
+        ExportZipPassphraseDialog(
+            onDismiss = { showExportZipDialog = false },
+            onExportPlain = {
+                showExportZipDialog = false
+                pendingExportPassphrase = null
+                val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
+                exportZipLauncher.launch("chronicle-full-backup-$today.zip")
+            },
+            onExportEncrypted = { passphrase ->
+                showExportZipDialog = false
+                pendingExportPassphrase = passphrase
+                val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
+                exportZipLauncher.launch("chronicle-encrypted-backup-$today.zip")
+            }
+        )
+    }
+
+    val importUri = pendingEncryptedImportUri
+    if (importUri != null) {
+        ImportZipPassphraseDialog(
+            onDismiss = { pendingEncryptedImportUri = null },
+            onSubmit = { passphrase ->
+                pendingEncryptedImportUri = null
+                onImportEncryptedZip(passphrase) {
+                    context.contentResolver.openInputStream(importUri) ?: error("Cannot read encrypted backup")
+                }
+            }
+        )
     }
 
     Box(
@@ -192,6 +271,35 @@ fun ThemesScreen(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                 modifier = Modifier.padding(horizontal = 18.dp)
             )
+        }
+
+        item(key = "app_icon_section") {
+            Column(modifier = Modifier.padding(top = 22.dp, bottom = 6.dp)) {
+                Text(
+                    text = stringResource(R.string.app_icon_title),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.app_icon_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 10.dp)
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(items = AppIconOption.entries, key = { it.id }) { option ->
+                        AppIconTile(
+                            option = option,
+                            isSelected = option == selectedIconOption,
+                            onClick = { onSelectAppIcon(option) }
+                        )
+                    }
+                }
+            }
         }
 
         item(key = "prefs_title") {
@@ -341,6 +449,45 @@ fun ThemesScreen(
             )
         }
 
+        if (isPinEnabled && canUseBiometrics) {
+            item(key = "privacy_biometric") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = isBiometricEnabled,
+                            role = Role.Switch,
+                            onValueChange = onToggleBiometric
+                        )
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.biometric_enable_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.biometric_enable_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = isBiometricEnabled,
+                        onCheckedChange = null,
+                        modifier = Modifier.testTag("biometric_unlock_switch")
+                    )
+                }
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 18.dp)
+                )
+            }
+        }
+
         item(key = "privacy_hide_preview") {
             Row(
                 modifier = Modifier
@@ -405,10 +552,7 @@ fun ThemesScreen(
                 subtitle = stringResource(R.string.backup_export_zip_subtitle),
                 testTag = "export_zip_button",
                 enabled = !isBackupBusy,
-                onClick = {
-                    val today = DateUtils.isoDateLabel(DateUtils.todayEpochDay())
-                    exportZipLauncher.launch("chronicle-full-backup-$today.zip")
-                }
+                onClick = { showExportZipDialog = true }
             )
             HorizontalDivider(
                 thickness = 0.5.dp,
@@ -686,4 +830,208 @@ private fun MoodThemeRow(
             }
         }
     }
+}
+
+@Composable
+private fun AppIconTile(
+    option: AppIconOption,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val selectedIconCd = stringResource(R.string.cd_selected_icon)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .background(
+                if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f)
+            )
+            .border(
+                width = if (isSelected) 1.5.dp else 0.7.dp,
+                color = if (isSelected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .testTag("app_icon_card_${option.id.lowercase()}")
+    ) {
+        Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.TopEnd) {
+            ChronicleLogoMark(
+                option = option,
+                modifier = Modifier.size(56.dp)
+            )
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = selectedIconCd,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = option.displayName,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ExportZipPassphraseDialog(
+    onDismiss: () -> Unit,
+    onExportPlain: () -> Unit,
+    onExportEncrypted: (String) -> Unit
+) {
+    var passphrase by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var showText by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    val tooShortMsg = stringResource(R.string.backup_passphrase_too_short)
+    val mismatchMsg = stringResource(R.string.backup_passphrase_mismatch)
+    val visual = if (showText) VisualTransformation.None else PasswordVisualTransformation()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_export_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.backup_export_dialog_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = passphrase,
+                    onValueChange = {
+                        passphrase = it
+                        errorText = null
+                    },
+                    label = { Text(stringResource(R.string.backup_passphrase_label)) },
+                    singleLine = true,
+                    visualTransformation = visual,
+                    trailingIcon = {
+                        IconButton(onClick = { showText = !showText }) {
+                            Icon(
+                                imageVector = if (showText) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = stringResource(R.string.cd_toggle_passphrase)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (passphrase.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = confirm,
+                        onValueChange = {
+                            confirm = it
+                            errorText = null
+                        },
+                        label = { Text(stringResource(R.string.backup_passphrase_confirm_label)) },
+                        singleLine = true,
+                        visualTransformation = visual,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (errorText != null) {
+                    Text(
+                        text = errorText!!,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (passphrase.isNotEmpty()) {
+                TextButton(
+                    onClick = {
+                        when {
+                            passphrase.length < EncryptedZipEnvelope.MIN_PASSPHRASE_LENGTH -> errorText = tooShortMsg
+                            passphrase != confirm -> errorText = mismatchMsg
+                            else -> onExportEncrypted(passphrase)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.backup_export_encrypted))
+                }
+            } else {
+                TextButton(onClick = onExportPlain) {
+                    Text(stringResource(R.string.backup_export_plain))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun ImportZipPassphraseDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit
+) {
+    var passphrase by remember { mutableStateOf("") }
+    var showText by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_import_passphrase_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.backup_import_passphrase_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    label = { Text(stringResource(R.string.backup_passphrase_label)) },
+                    singleLine = true,
+                    visualTransformation = if (showText) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showText = !showText }) {
+                            Icon(
+                                imageVector = if (showText) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = stringResource(R.string.cd_toggle_passphrase)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = passphrase.isNotEmpty(),
+                onClick = { onSubmit(passphrase) }
+            ) {
+                Text(stringResource(R.string.backup_import_passphrase_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }

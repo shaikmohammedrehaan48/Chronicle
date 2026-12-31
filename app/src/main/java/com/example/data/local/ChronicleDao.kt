@@ -50,6 +50,16 @@ interface ChronicleDao {
     @Query(
         """
         SELECT * FROM entries
+        WHERE dateEpochDay BETWEEN :startDay AND :endDay
+        ORDER BY dateEpochDay DESC, createdAtMillis DESC
+        """
+    )
+    fun observeEntriesForRange(startDay: Long, endDay: Long): Flow<List<JournalEntryWithDetails>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM entries
         ORDER BY dateEpochDay DESC, createdAtMillis DESC
         """
     )

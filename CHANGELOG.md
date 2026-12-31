@@ -3,6 +3,22 @@
 All notable changes to Chronicle are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-31
+
+### Added
+- Redesigned geometric Chronicle **"C" + moment dot** brand logo across adaptive vectors, Android 13+ monochrome themed icon, and legacy API 24–25 launcher PNGs.
+- **5 switchable launcher icons** (`Ember`, `Obsidian`, `Violet`, `Botanical`, `Mono`) powered by `<activity-alias>` entries and an in-app **App icon** picker under **Themes**.
+- **Interactive month summary dots & popup** replacing footer currency totals with clickable badges: total entries, green dot + Money In count, red dot + Money Out count, `📸` + Memories count, and `○` + Tasks count. Tapping any badge opens a scrollable dialog listing all matching dates and entries for the visible month; tapping a row jumps to that day and opens the entry.
+- **Biometric unlock** (`androidx.biometric:biometric:1.1.0`, fingerprint/face) alongside the 4-digit PIN lock with clean `"Use PIN"` fallback. Note: adds Android `USE_BIOMETRIC` permission (still zero `INTERNET` permission).
+- **Optional passphrase-encrypted `.zip` backups** (`CHRNZIP1` envelope: `PBKDF2WithHmacSHA256` 120,000 rounds with API 24–25 SHA-1 fallback + `AES-256-GCM` streaming with explicit `doFinal` auth verification). Backward-compatible with unencrypted `.zip` backups.
+- Unit tests (`EncryptedZipEnvelopeTest`) and Compose UI smoke tests for biometric button and interactive month summary popup.
+
+### Fixed
+- **Cold-launch theme flash**: mirrored `themeId`, `followSystemTheme`, and `appIconId` to synchronous `SharedPreferences("chronicle_boot_cache")` so `MainActivity.onCreate()` sets the matching window background and seeds `ChronicleViewModel` immediately without flashing `Cozy Paper`.
+
+### Upgrade Note
+- Switching launcher entry points from `.MainActivity` to `<activity-alias>` entries (`.LauncherEmber`, etc.) may require launching Chronicle once from your app drawer if an old home-screen shortcut clears on update.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added

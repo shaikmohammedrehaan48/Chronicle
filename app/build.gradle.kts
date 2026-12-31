@@ -13,8 +13,8 @@ android {
     applicationId = "com.aistudio.chronicle.kqvzmt"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -101,6 +101,7 @@ dependencies {
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.profileinstaller)
   implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.androidx.biometric)
   implementation(libs.sqlcipher.android)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)

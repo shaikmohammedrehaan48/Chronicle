@@ -47,7 +47,8 @@ import kotlinx.coroutines.withContext
 class ChronicleViewModel(
     private val repository: EntryRepository,
     private val themePreferences: ThemePreferences,
-    private val securityPreferences: SecurityPreferences? = null
+    private val securityPreferences: SecurityPreferences? = null,
+    private val initialPreferences: AppPreferences = AppPreferences()
 ) : ViewModel() {
 
     private val initialToday = DateUtils.todayEpochDay()
@@ -128,11 +129,12 @@ class ChronicleViewModel(
     private val pendingTempAttachments = mutableSetOf<String>()
 
     val appPreferences: StateFlow<AppPreferences> = themePreferences.preferences
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppPreferences())
+        .onEach { themePreferences.syncBootCache(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialPreferences)
 
     val activeTemplate: StateFlow<ThemeTemplate> = appPreferences
         .map { ThemeTemplate.fromId(it.themeId) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeTemplate.COZY_PAPER)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeTemplate.fromId(initialPreferences.themeId))
 
     val categories: StateFlow<List<CategoryEntity>> = repository.observeCategories()
         .catch { _loadError.value = "Couldn't load tags." }
@@ -165,13 +167,13 @@ class ChronicleViewModel(
         total
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val monthMoneyTotals: StateFlow<Pair<Double, Double>> = combine(_visibleMonth, _retryTick) { key, _ -> key }
+    val visibleMonthEntries: StateFlow<List<JournalEntryWithDetails>> = combine(_visibleMonth, _retryTick) { key, _ -> key }
         .flatMapLatest { key ->
             val start = DateUtils.ymdToEpochDay(key.year, key.month1Based, 1)
             val end = DateUtils.ymdToEpochDay(key.year, key.month1Based, DateUtils.daysInMonth(key.year, key.month1Based))
-            repository.observeMoneyTotalsForRange(start, end).catch { emit(0.0 to 0.0) }
+            repository.observeEntriesForRange(start, end).catch { emit(emptyList()) }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0 to 0.0)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val onThisDayEntries: StateFlow<List<JournalEntryWithDetails>> = combine(
         _todayEpochDay,
@@ -629,6 +631,55 @@ class ChronicleViewModel(
         }
     }
 
+    fun exportEncryptedZipBackup(passphrase: String, openOutput: () -> java.io.OutputStream) {
+        if (_isBackupBusy.value) return
+        val prefs = appPreferences.value
+        _isBackupBusy.value = true
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    openOutput().use { out ->
+                        repository.exportEncryptedZipBackup(
+                            outputStream = out,
+                            passphrase = passphrase,
+                            themeId = prefs.themeId,
+                            weekStartsOnMonday = prefs.weekStartsOnMonday,
+                            hapticsEnabled = prefs.hapticsEnabled
+                        )
+                    }
+                }
+            }.onSuccess { _snackbarMessage.emit(SnackbarNotice("Encrypted backup saved (with photos)")) }
+                .onFailure { _snackbarMessage.emit(SnackbarNotice("Couldn't export encrypted backup.")) }
+            _isBackupBusy.value = false
+        }
+    }
+
+    fun importEncryptedZipBackup(passphrase: String, openInput: () -> java.io.InputStream) {
+        if (_isBackupBusy.value) return
+        _isBackupBusy.value = true
+        viewModelScope.launch {
+            runCatching {
+                val (summary, prefs) = withContext(Dispatchers.IO) {
+                    openInput().use { input -> repository.importEncryptedZipBackup(input, passphrase) }
+                }
+                prefs.themeId?.let { themePreferences.setThemeId(it) }
+                prefs.weekStartsOnMonday?.let { themePreferences.setWeekStartsOnMonday(it) }
+                prefs.hapticsEnabled?.let { themePreferences.setHapticsEnabled(it) }
+                summary
+            }.onSuccess { summary ->
+                val text = if (summary.skippedDuplicates > 0) {
+                    "Restored ${summary.importedEntries} (${summary.skippedDuplicates} skipped)"
+                } else {
+                    "Restored ${summary.importedEntries} ${if (summary.importedEntries == 1) "entry" else "entries"}"
+                }
+                _snackbarMessage.emit(SnackbarNotice(text))
+            }.onFailure {
+                _snackbarMessage.emit(SnackbarNotice("Incorrect passphrase or corrupted backup."))
+            }
+            _isBackupBusy.value = false
+        }
+    }
+
     fun importZipBackup(openInput: () -> java.io.InputStream) {
         if (_isBackupBusy.value) return
         _isBackupBusy.value = true
@@ -722,6 +773,31 @@ class ChronicleViewModel(
         }
     }
 
+    fun unlockWithBiometric() {
+        val state = securityState.value
+        if (state.isPinEnabled && state.isBiometricEnabled) {
+            _isUnlocked.value = true
+        }
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        val sec = securityPreferences ?: return
+        viewModelScope.launch {
+            sec.setBiometricEnabled(enabled)
+        }
+    }
+
+    fun setAppIcon(iconId: String, displayName: String, applied: Boolean) {
+        viewModelScope.launch {
+            if (applied) {
+                themePreferences.setAppIconId(iconId)
+                _snackbarMessage.emit(SnackbarNotice("App icon set to $displayName"))
+            } else {
+                _snackbarMessage.emit(SnackbarNotice("Could not change app icon on this device."))
+            }
+        }
+    }
+
     fun lockNowIfEnabled() {
         if (securityState.value.isPinEnabled) _isUnlocked.value = false
     }
@@ -749,11 +825,17 @@ class ChronicleViewModel(
     class Factory(
         private val repository: EntryRepository,
         private val themePreferences: ThemePreferences,
-        private val securityPreferences: SecurityPreferences? = null
+        private val securityPreferences: SecurityPreferences? = null,
+        private val initialPreferences: AppPreferences = AppPreferences()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ChronicleViewModel(repository, themePreferences, securityPreferences) as T
+            return ChronicleViewModel(
+                repository,
+                themePreferences,
+                securityPreferences,
+                initialPreferences
+            ) as T
         }
     }
 }
