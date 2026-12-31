@@ -8,6 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -51,15 +55,28 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Run unit tests & assemble debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+      - name: Assemble debug APK
+        id: build_apk
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload Chronicle Debug APK
+        if: steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: Chronicle-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+      - name: Run unit tests (JDK 21 / Robolectric API 36)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew testDebugUnitTest --stacktrace && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "Unit test task failed on attempt $attempt; retrying in 15s..."
+              sleep 15
+            fi
+          done
+          exit 1
 
       - name: Upload test reports on failure
         if: failure()
@@ -67,6 +84,7 @@ jobs:
         with:
           name: unit-test-reports
           path: app/build/reports/tests/
+          if-no-files-found: ignore
           retention-days: 7
 
   release:

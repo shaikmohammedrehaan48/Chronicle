@@ -7,6 +7,7 @@ pluginManagement {
         includeGroupByRegex("androidx.*")
       }
     }
+    maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
     mavenCentral()
     gradlePluginPortal()
   }
@@ -18,6 +19,8 @@ dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
   repositories {
     google()
+    // Google's public mirror avoids Maven Central 429 rate limits on shared CI runners.
+    maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
     mavenCentral()
   }
 }
