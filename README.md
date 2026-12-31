@@ -218,7 +218,7 @@ Chronicle/
 
 ### Option 2: Build locally from CLI *(no Android Studio needed)*
 
-Prerequisites: **JDK 17+** and **Android SDK Command-Line Tools** with `platforms;android-37`.
+Prerequisites: **JDK 17+** and **Android SDK Command-Line Tools** with `platforms;android-37.0`.
 
 ```bash
 git clone https://github.com/shaikmohammedrehaan48/Chronicle.git

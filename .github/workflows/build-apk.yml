@@ -30,10 +30,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK Platform 37
+      - name: Accept Android SDK licenses and install Platform 37.0
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37"
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || true
 
       - name: Generate ephemeral debug keystore
         if: ${{ hashFiles('debug.keystore') == '' }}
